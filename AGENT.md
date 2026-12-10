@@ -241,21 +241,24 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 - Optional page thumbnail sidebar (ask the user first).
 - Done when: a 300-page PDF opens and scrolls smoothly.
 
-**Phase 3: PWA**
-- Manifest (name, icons, standalone), offline service worker, PDF file handling for "Open with".
-- Deploy instructions for the user's server (nginx and Cloudflare tunnel; HTTPS is required).
-- Done when: it installs from Chrome/Edge, works offline, and opens PDFs via "Open with".
+**Phase 3: Web features** (user's decision, 2026-12-10: make the web app complete before packaging it)
+- Ctrl+scroll zoom anchored at the pointer; zoom % is a box you can type into; zoom moves to a bottom bar.
+- Bottom bar (like MS Word): "Page N of M", Single page / Multi page switch, zoom.
+- Multi page view: grid of small pages with page numbers that also show the user's additions; select (click, Ctrl, Shift, typed ranges like `1-3, 7`); drag to rearrange; rotate/delete selected.
+- Save selected pages as a new PDF (no printing, user's decision).
+- Tools section: Merge (files open into the editor as one document), Split (every N pages or ranges, one file per part), Extract pages, Rearrange.
+- Internally: a page key `p` maps to `{ source file, page index }` so pages can come from several files.
+- Done when: all of the above work with undo/redo and are covered by e2e tests.
 
-**Phase 4: Tauri desktop**
-- Native open and save, file association for `.pdf` (so it can be set as the default PDF app), single instance (a second PDF opens in the running app).
-- GitHub Actions matrix builds Windows (.msi/.exe), macOS (.dmg) and Linux (.deb/.AppImage) installers.
-- Done when: installers build in CI and double-clicking a PDF opens it in the app on Windows.
-
+**Phase 4: PWA + Tauri desktop, together** (user's decision; build the PWA part first, then Tauri)
+- PWA: manifest (name, icons, standalone), offline service worker, PDF file handling for "Open with". Deploy instructions for the user's server (nginx and Cloudflare tunnel; HTTPS is required).
+- Tauri: native open and save, file association for `.pdf` (so it can be set as the default PDF app), single instance (a second PDF opens in the running app). GitHub Actions matrix builds Windows (.msi/.exe), macOS (.dmg) and Linux (.deb/.AppImage) installers.
+- Done when: it installs from Chrome/Edge, works offline and opens PDFs via "Open with"; installers build in CI and double-clicking a PDF opens it in the app on Windows.
 **Phase 5: Polish**
 - Final app name and icon, About/Licences screen (pdf.js Apache-2.0, pdf-lib MIT, fonts OFL), auto-update (optional), code-signing notes.
 
 **Phase 6+: More PDF tools (one at a time, user decides the order)**
-- Insert blank page, duplicate page, merge PDFs, split/extract pages, page numbers, watermark, form filling, compress and passwords (qpdf on the Rust side, Apache-2.0).
+- Insert blank page, duplicate page, page numbers, watermark, form filling, compress and passwords (qpdf on the Rust side, Apache-2.0).
 
 ---
 
@@ -265,8 +268,8 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 - [x] Phase 2: Viewer for large PDFs (done 2026-12-10, together with Phase 1 at the user's request). Placeholders for every page, canvases only near the viewport, zoom keeps the page at the top in place. 300-page PDF: first page in about 0.6 s on the production build, 60 fps scrolling with GPU. No thumbnail sidebar (user's decision).
 
 **How to run:** `npm install`, then `npm run dev` (http://localhost:5173). Tests: `npm test` (unit), `npx playwright install chromium` once, then `npm run test:e2e`. Other scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run fixtures`.
-- [ ] Phase 3: PWA
-- [ ] Phase 4: Tauri desktop
+- [ ] Phase 3: Web features (in progress)
+- [ ] Phase 4: PWA + Tauri desktop
 - [ ] Phase 5: Polish
 
 ## 10. Open decisions (ask the user when you reach them)
