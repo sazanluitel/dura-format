@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { clickPagePoint, fixture, inspect, openApp, openPdf, save, uploadImages } from './helpers';
+import { readFileSync } from 'node:fs';
+import { clickPagePoint, fixture, inspect, isRed, openApp, openPdf, save, uploadImages } from './helpers';
 
 // ten-pages.pdf: page n is 400 + 10n points wide, so a saved page's width says which page it was.
 const widthOf = (n: number) => 400 + 10 * n;
@@ -182,4 +183,45 @@ test('zoom changes the preview size in Multi page view', async ({ page }) => {
   // The editor's own zoom is separate.
   await page.locator('#vSingle').click();
   await expect(page.locator('#zVal')).toHaveValue('130%');
+});
+
+async function saveSelected(page: Page): Promise<{ name: string; bytes: Buffer }> {
+  const download = page.waitForEvent('download');
+  await page.locator('#gSave').click();
+  const d = await download;
+  return { name: d.suggestedFilename(), bytes: readFileSync(await d.path()) };
+}
+
+test('selected pages 4, 6 and 9 are saved as a new PDF with just those pages', async ({ page }) => {
+  await uploadImages(page, [fixture('red.png')]);
+  await expect(page.locator('.tile.act')).toHaveCount(1);
+  await clickPagePoint(page, 5, 100, 100);
+  await page.keyboard.press('Escape');
+
+  await openGrid(page);
+  await expect(page.locator('#gSave')).toBeDisabled();
+  await page.locator('#pgSel').fill('4, 6, 9');
+  await page.locator('#pgSel').press('Enter');
+  const { name, bytes } = await saveSelected(page);
+  expect(name).toBe('ten-pages-pages-4-6-9.pdf');
+  await expect(page.locator('#toast')).toContainText('Saved 3 pages as ten-pages-pages-4-6-9.pdf');
+
+  const res = await inspect(page, bytes, { scale: 1, samples: [{ page: 1, x: 100, y: 100 }] });
+  expect(savedOrder(res.pages)).toEqual([4, 6, 9]);
+  expect(isRed(res.samples[0]!.mean)).toBe(true);
+  // The open document is unchanged.
+  await expect(page.locator('#grid .gtile')).toHaveCount(10);
+});
+
+test('selected pages are saved in their current order, with a general name for many pages', async ({
+  page,
+}) => {
+  await openGrid(page);
+  await dragTile(page, 9, 1);
+  await page.locator('#pgSel').fill('1-6');
+  await page.locator('#pgSel').press('Enter');
+  const { name, bytes } = await saveSelected(page);
+  expect(name).toBe('ten-pages-selected-pages.pdf');
+  const res = await inspect(page, bytes, {});
+  expect(savedOrder(res.pages)).toEqual([9, 1, 2, 3, 4, 5]);
 });

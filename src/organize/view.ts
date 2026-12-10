@@ -18,7 +18,9 @@ import {
   showGrid,
   stepSelection,
 } from './grid';
-import { formatPageRanges, parsePageRanges } from './pageRanges';
+import { formatPageRanges, parsePageRanges, selectedFileName } from './pageRanges';
+import { buildPdf } from '../export/exportPdf';
+import { platform } from '../platform';
 
 export type ViewMode = 'single' | 'grid';
 
@@ -81,10 +83,35 @@ export function updateViewUi(): void {
   const sel = selectedPages();
   byId<HTMLButtonElement>('gRot').disabled = !sel.length;
   byId<HTMLButtonElement>('gDel').disabled = !sel.length || sel.length >= S.pord.length;
+  byId<HTMLButtonElement>('gSave').disabled = !sel.length || saving;
   const box = byId<HTMLInputElement>('pgSel');
   if (document.activeElement !== box) box.value = formatPageRanges(sel.map((p) => S.pord.indexOf(p)));
   updatePageInfo();
   updateZoomField();
+}
+
+let saving = false;
+
+/** Saves the selected pages, in their current order, as a new file named after the page numbers. */
+async function saveSelected(): Promise<void> {
+  const pages = selectedPages();
+  if (!pages.length || saving) return;
+  const name = selectedFileName(
+    S.name,
+    pages.map((p) => S.pord.indexOf(p) + 1),
+  );
+  saving = true;
+  updateViewUi();
+  try {
+    await platform().saveCopy(await buildPdf(pages), name);
+    toast(`Saved ${pages.length === 1 ? '1 page' : `${pages.length} pages`} as ${name}`);
+  } catch (e) {
+    console.error(e);
+    toast(`Could not save: ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    saving = false;
+    updateViewUi();
+  }
 }
 
 function applySelectionBox(box: HTMLInputElement): void {
@@ -138,6 +165,7 @@ export function initViews(): void {
   byId('vGrid').onclick = () => setView('grid');
   byId('gRot').onclick = () => void rotatePages(selectedPages());
   byId('gDel').onclick = () => deletePages(selectedPages());
+  byId('gSave').onclick = () => void saveSelected();
   const box = byId<HTMLInputElement>('pgSel');
   box.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') {
