@@ -23,7 +23,31 @@ const PAGE_TOOL_ORDER: PageAction[] = ['del', 'up', 'down', 'rot'];
 
 export const pageEl = (p: number): HTMLElement | null => getView(p)?.el ?? null;
 
+const SKELETON = `<div class="sk" aria-hidden="true">${'<i></i>'.repeat(8)}</div>`;
+
+/** Shows two placeholder pages while the first PDF loads; returns a function that undoes it. */
+function showOpening(): () => void {
+  const box = byId('pages');
+  if (S.pdf) return () => {}; // keep the current document visible until the new one is ready
+  const before = [...box.childNodes];
+  const ghost = () => {
+    const el = document.createElement('div');
+    el.className = 'pgs';
+    el.style.width = `${595 * S.scale}px`;
+    el.style.height = `${842 * S.scale}px`;
+    el.innerHTML = SKELETON;
+    return el;
+  };
+  box.replaceChildren(ghost(), ghost());
+  box.setAttribute('aria-busy', 'true');
+  return () => {
+    box.removeAttribute('aria-busy');
+    if (box.querySelector('.pgs')) box.replaceChildren(...before);
+  };
+}
+
 export async function openDocument(file: OpenedFile): Promise<void> {
+  const restore = showOpening();
   try {
     const pdf = await loadPdf(file.bytes.slice());
     // Page sizes are needed up front so every page gets a placeholder of the right size.
@@ -49,15 +73,17 @@ export async function openDocument(file: OpenedFile): Promise<void> {
     toast(`Opened ${pdf.numPages} page${pdf.numPages > 1 ? 's' : ''}`);
   } catch (e) {
     console.error(e);
+    restore();
     toast('Could not open this PDF');
   }
+  byId('pages').removeAttribute('aria-busy');
 }
 
 function buildPageShell(p: number): HTMLElement {
   const w = document.createElement('div');
   w.className = 'pg';
   w.dataset.i = String(p);
-  w.innerHTML = `<span class="pn"></span><div class="ptools"><div class="pin">${PAGE_TOOL_ORDER.map(
+  w.innerHTML = `${SKELETON}<span class="pn"></span><div class="ptools"><div class="pin">${PAGE_TOOL_ORDER.map(
     (k) =>
       `<button data-a="${k}" title="${PAGE_TOOLS[k][0]}" aria-label="${PAGE_TOOLS[k][0]}"><svg viewBox="0 0 24 24">${PAGE_TOOLS[k][1]}</svg></button>`,
   ).join('')}</div></div>`;

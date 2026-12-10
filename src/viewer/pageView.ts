@@ -107,6 +107,7 @@ export function release(v: PageView): void {
   freeCanvas(v.ink);
   v.canvas = v.ink = null;
   v.renderedScale = 0;
+  v.el.classList.remove('ready');
   proxies[v.p]?.cleanup();
 }
 
@@ -175,6 +176,7 @@ export async function renderView(v: PageView): Promise<void> {
   freeCanvas(v.canvas);
   v.canvas = c;
   v.el.insertBefore(c, v.ink);
+  v.el.classList.add('ready');
 }
 
 /** Renders every page currently near the viewport (after zoom, rotation or undo). */
@@ -204,6 +206,7 @@ export function observePages(): void {
       for (const e of entries) {
         const v = viewOf(e.target);
         if (!v) continue;
+        v.el.classList.toggle('near', e.isIntersecting);
         if (e.isIntersecting) {
           near.add(v.p);
           void renderView(v);

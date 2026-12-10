@@ -550,7 +550,8 @@ main {
   margin-top: 10px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
-.pg {
+.pg,
+.pgs {
   position: relative;
   background: #fff;
   box-shadow:
@@ -559,6 +560,72 @@ main {
 }
 .pg > canvas {
   display: block;
+}
+
+/* Loading placeholder: grey text lines shown until a page has been drawn. */
+.sk {
+  position: absolute;
+  inset: 0;
+  padding: 10% 10%;
+  display: flex;
+  flex-direction: column;
+  gap: 2.4%;
+  pointer-events: none;
+}
+/* Pulse only where the user can see it; animating hundreds of off-screen pages would keep the browser
+   redrawing forever. One animation per page, not per line. */
+.pgs .sk,
+.pg.near .sk {
+  animation: sk-pulse 1.4s ease-in-out infinite;
+}
+.pg.ready .sk {
+  display: none;
+}
+.sk i {
+  display: block;
+  height: 1.4%;
+  min-height: 5px;
+  border-radius: 3px;
+  background: #eceef1;
+}
+.sk i:nth-child(1) {
+  width: 46%;
+  height: 2.4%;
+  min-height: 8px;
+  margin-bottom: 3%;
+}
+.sk i:nth-child(2) {
+  width: 94%;
+}
+.sk i:nth-child(3) {
+  width: 88%;
+}
+.sk i:nth-child(4) {
+  width: 92%;
+}
+.sk i:nth-child(5) {
+  width: 64%;
+  margin-bottom: 3%;
+}
+.sk i:nth-child(6) {
+  width: 90%;
+}
+.sk i:nth-child(7) {
+  width: 95%;
+}
+.sk i:nth-child(8) {
+  width: 52%;
+}
+@keyframes sk-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pgs .sk,
+  .pg.near .sk {
+    animation: none;
+  }
 }
 .pg .ink {
   position: absolute;
