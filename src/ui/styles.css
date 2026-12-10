@@ -500,6 +500,29 @@ main {
 #pgInfo {
   font-variant-numeric: tabular-nums;
 }
+/* Text PDF / Scanned PDF; a pulsing placeholder while the pages are being checked. */
+.kind {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11.5px;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.kind[hidden] {
+  display: none;
+}
+.kind.checking {
+  width: 76px;
+  height: 20px;
+  border-color: transparent;
+  background: #eceef1;
+  animation: sk-pulse 1.4s ease-in-out infinite;
+}
+.tgrid button.checking {
+  animation: sk-pulse 1.4s ease-in-out infinite;
+}
 #zVal {
   font: inherit;
   font-size: 12.5px;
@@ -670,6 +693,8 @@ main {
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .kind.checking,
+  .tgrid button.checking,
   .pgs .sk,
   .pg.near .sk {
     animation: none;

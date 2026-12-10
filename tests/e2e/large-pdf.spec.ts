@@ -170,3 +170,13 @@ test('Multi page view of 300 pages only draws previews near the viewport', async
   await expect(page.locator('#grid .gtile[data-i="0"]')).not.toHaveClass(/ready/);
   expect(await previews()).toBeLessThan(100);
 });
+
+test('the text check of 300 pages runs in the background and ends as a text PDF', async ({ page }) => {
+  await openPdf(page, BIG, 300);
+  // Pages are usable while the check runs; the label settles once every page is checked.
+  await expect(rendered(page, 0)).toHaveCount(1);
+  await expect(page.locator('#docKind')).toHaveText('Text PDF', { timeout: 15000 });
+  await expect(page.locator('#docKind')).not.toHaveClass(/checking/);
+  await expect(page.locator('#tWord')).toBeEnabled();
+  await expect(page.locator('#tExcel')).not.toHaveClass(/checking/);
+});

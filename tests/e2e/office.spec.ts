@@ -64,22 +64,20 @@ test('in Multi page view only the selected pages are converted', async ({ page }
   expect(files['xl/workbook.xml']).not.toContain('Page 1');
 });
 
-test('a PDF made of pictures says it has no text; one page turns off Split and Rearrange', async ({
-  page,
-}) => {
+test('a PDF made of pictures is marked scanned and cannot go to Word or Excel', async ({ page }) => {
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#tImages').click();
   await (await chooser).setFiles(fixture('red.png'));
   await expect(page.locator('#toast')).toContainText('Opened 1 page');
+  await expect(page.locator('#docKind')).toHaveText('Scanned PDF');
+  for (const id of ['#tWord', '#tExcel']) {
+    await expect(page.locator(id)).toBeDisabled();
+    await expect(page.locator(id)).toHaveAttribute('title', /has no text/);
+  }
+  // One page also turns off Split and Rearrange.
   await expect(page.locator('#tSplit')).toBeDisabled();
   await expect(page.locator('#tArrange')).toBeDisabled();
   await expect(page.locator('#tSplit')).toHaveAttribute('title', 'Needs a PDF with at least 2 pages');
-
-  let downloaded = false;
-  page.on('download', () => (downloaded = true));
-  await page.locator('#tExcel').click();
-  await expect(page.locator('#toast')).toContainText('no text to convert');
-  expect(downloaded).toBe(false);
 
   const more = page.waitForEvent('filechooser');
   await page.locator('#tImages').click();
@@ -87,4 +85,26 @@ test('a PDF made of pictures says it has no text; one page turns off Split and R
   await expect(page.locator('#tSplit')).toBeEnabled();
   await expect(page.locator('#tArrange')).toBeEnabled();
   await expect(page.locator('#tSplit')).toHaveAttribute('title', 'Save parts of this PDF as separate files');
+});
+
+test('a text PDF is marked as text; adding a scan makes it partly scanned', async ({ page }) => {
+  await openPdf(page, fixture('text-table.pdf'), 2);
+  await expect(page.locator('#docKind')).toHaveText('Text PDF');
+  await expect(page.locator('#tWord')).toBeEnabled();
+
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#tImages').click();
+  await (await chooser).setFiles(fixture('red.png'));
+  await expect(page.locator('#docKind')).toHaveText('Partly scanned');
+  await expect(page.locator('#docKind')).toHaveAttribute('title', /2 of 3 pages have text/);
+  // The added scan is selected in Multi page view: nothing to convert.
+  await expect(page.locator('#tExcel')).toBeDisabled();
+  await expect(page.locator('#tExcel')).toHaveAttribute(
+    'title',
+    'The selected pages have no text (they look scanned)',
+  );
+  await page.locator('#grid .gtile[data-i="0"]').click();
+  await expect(page.locator('#tExcel')).toBeEnabled();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#tWord')).toBeEnabled();
 });

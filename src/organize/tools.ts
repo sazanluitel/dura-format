@@ -6,6 +6,7 @@ import { openDocuments } from '../viewer/viewer';
 import { openFromPicker, runSave, targetPages } from '../ui/toolbar';
 import { onDocumentChange } from '../events';
 import { savePagesAsExcel, savePagesAsWord } from '../convert/pdfToOffice';
+import { initTextCheck } from '../document/textCheck';
 import { buildParts } from '../export/exportPdf';
 import { imagesToPdf } from '../convert/imagesToPdf';
 import { pdfNameForImage } from '../convert/imageMath';
@@ -203,6 +204,7 @@ export function initTools(): void {
   byId('tWord').onclick = () => void convert('word');
   byId('tExcel').onclick = () => void convert('excel');
   onDocumentChange(updateToolButtons);
+  initTextCheck(targetPages);
   updateToolButtons();
   initSplitDialog();
 }

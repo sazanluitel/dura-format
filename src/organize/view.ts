@@ -5,6 +5,7 @@ import { setTool, updateSaveButton } from '../ui/toolbar';
 import { hasDocument } from '../document/sources';
 import { pageEl, viewTop } from '../viewer/viewer';
 import { currentPage, updatePageInfo, updateZoomField } from '../ui/statusbar';
+import { updateTextStatus } from '../document/textCheck';
 import { deletePages, rotatePages } from '../pages/pageActions';
 import {
   cancelDrag,
@@ -84,6 +85,7 @@ export function updateViewUi(): void {
   const box = byId<HTMLInputElement>('pgSel');
   if (document.activeElement !== box) box.value = formatPageRanges(sel.map((p) => S.pord.indexOf(p)));
   updatePageInfo();
+  updateTextStatus();
   updateZoomField();
   updateSaveButton();
 }
