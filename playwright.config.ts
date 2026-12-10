@@ -17,7 +17,19 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1400, height: 900 } } },
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 1400, height: 900 },
+        // Use the real GPU on Windows so scrolling timings resemble a normal browser; headless defaults to
+        // software rendering, which is several times slower for large canvases.
+        launchOptions:
+          process.platform === 'win32'
+            ? { args: ['--enable-gpu', '--use-angle=d3d11', '--ignore-gpu-blocklist'] }
+            : {},
+      },
+    },
   ],
   webServer: {
     command: `npx vite --port ${PORT} --strictPort`,
