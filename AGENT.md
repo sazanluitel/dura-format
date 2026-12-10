@@ -8,7 +8,7 @@ Read this whole file before doing anything. It is the source of truth for what t
 
 A PDF tool for signing, stamping, annotating and rearranging PDF pages. It runs fully offline: no PDF or image ever leaves the user's computer.
 
-**Today:** a single, working file, `pdf-sign-stamp.html` (≈720 lines, vanilla JS, no build step). It is the reference implementation. Every feature in it works and has been tested.
+**Reference:** a single, working file, `legacy/pdf-sign-stamp.html` (≈720 lines, vanilla JS, no build step). It is the reference implementation. Every feature in it works and has been tested. Since Phase 1 the app itself lives in `src/` (see section 9).
 
 **Goal:** turn it into one codebase that ships as:
 1. a **PWA** (installable web app, hosted on the user's own server over HTTPS), and
@@ -126,9 +126,10 @@ A small vertical column of icon buttons beside each page's top-right corner, sti
 ## 5. Technical notes (important for a correct port)
 
 ### 5.1 Libraries
-- **pdf.js 3.11.174** renders pages (worker loaded as a blob so it works from `file://`).
-- **pdf-lib 1.17.1** builds the saved PDF. It has had no release since 2021. It works for everything here, but cannot encrypt PDFs.
-- Both are loaded from cdnjs in the reference file. **In the new project, bundle them** (npm), so the app works offline and inside Tauri.
+- **pdf.js** renders pages. The reference file uses 3.11.174 from cdnjs; the new project uses the latest `pdfjs-dist` (6.5.438 at the time of the port) because 3.11.174 has a known flaw where a crafted PDF can run script (CVE-2024-4367). The user chose this.
+- **pdf-lib 1.17.1** builds the saved PDF. It has had no release since 2021. It works for everything here, but cannot encrypt PDFs. It is loaded only when saving.
+- Both are bundled from npm. pdf.js data files (CMaps, standard fonts, wasm decoders, ICC profiles) are copied to `public/pdfjs/` by `scripts/copy-pdfjs-assets.mjs`, and the UI fonts come from `@fontsource`, so nothing is fetched from the network.
+- Storage for the image library is IndexedDB behind the small `ImageStore` interface (`src/library/store.ts`). SQLite was considered and not needed for now; the interface lets it be swapped later (e.g. the Tauri SQL plugin).
 
 ### 5.2 Coordinates
 - Everything on a page is stored in **PDF points (1/72 inch)**, measured from the **top-left of the page as displayed**, which is after the page's own rotation and any rotation added by the user.
@@ -149,9 +150,10 @@ A small vertical column of icon buttons beside each page's top-right corner, sti
 - These formulas are verified. Keep them, and keep tests for them (section 7).
 
 ### 5.4 Known limits (fix in the phases below, not ad hoc)
-- Every page is rendered at once, so very large PDFs are slow (Phase 2).
-- The image library lives in `localStorage`, which can run out of space with many images. Move it to IndexedDB (Phase 1).
+- ~~Every page is rendered at once~~ Fixed in Phase 2: only pages near the viewport have canvases. Opening still reads every page's size up front (about 0.4 s for 300 pages), which will be noticeable for documents with thousands of pages.
+- ~~The image library lives in `localStorage`~~ Moved to IndexedDB in Phase 1. The old `ss-lib` keys are migrated once and left in place. Browser storage is per address, so images saved by the legacy file opened from disk do not appear in the app served from `localhost` or a server.
 - Encrypted PDFs are opened with `ignoreEncryption`; forms are not specially handled.
+- The ink layer is exported without multiply blending (same as the reference file), even though 3.6 and 3.11 say multiply. pdf-lib supports `blendMode: Multiply` on `drawImage` if the user wants it.
 - Text and drawings are flattened into images on export (by design, for exact Nepali rendering).
 
 ---
@@ -258,9 +260,11 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 ---
 
 ## 9. Status
-- [x] Reference single-file app complete and tested (`pdf-sign-stamp.html`).
-- [ ] Phase 1: Port
-- [ ] Phase 2: Viewer for large PDFs
+- [x] Reference single-file app complete and tested (`legacy/pdf-sign-stamp.html`).
+- [x] Phase 1: Port (done 2026-12-10). Vite + TypeScript (strict), ESLint, Prettier, Vitest, Playwright. All section 3 features ported; library in IndexedDB; 49 unit tests and the 5 e2e checks from section 7 pass; `npm run build` produces a static site in `dist/`.
+- [x] Phase 2: Viewer for large PDFs (done 2026-12-10, together with Phase 1 at the user's request). Placeholders for every page, canvases only near the viewport, zoom keeps the page at the top in place. 300-page PDF: first page in about 0.6 s on the production build, 60 fps scrolling with GPU. No thumbnail sidebar (user's decision).
+
+**How to run:** `npm install`, then `npm run dev` (http://localhost:5173). Tests: `npm test` (unit), `npx playwright install chromium` once, then `npm run test:e2e`. Other scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run fixtures`.
 - [ ] Phase 3: PWA
 - [ ] Phase 4: Tauri desktop
 - [ ] Phase 5: Polish
@@ -268,5 +272,5 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 ## 10. Open decisions (ask the user when you reach them)
 - Final app name (affects installers, window title, icons, bundle identifier).
 - Whether to add "Save As" (choose folder and name) next to Save in the PWA/desktop versions.
-- Whether to add a page thumbnail sidebar.
+- ~~Whether to add a page thumbnail sidebar.~~ Decided: no, for now.
 - Whether to sign installers (Windows certificate, Apple developer account).
