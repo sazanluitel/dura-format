@@ -4,6 +4,7 @@ import { drawItems } from './items/items';
 import { paintAll } from './annotate/ink';
 import { renderDocument } from './viewer/viewer';
 import { ui } from './ui/toolbar';
+import { documentChanged } from './events';
 
 export const history = new History(150);
 
@@ -11,6 +12,7 @@ export const history = new History(150);
 export function commit(): void {
   history.push({ i: S.items, s: S.strokes, po: S.pord, pr: S.prot });
   ui();
+  documentChanged('edit');
 }
 
 let nudgeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -32,6 +34,7 @@ function restore(o: Snapshot): void {
     drawItems();
     paintAll();
   }
+  documentChanged('edit');
 }
 
 export function undo(): void {

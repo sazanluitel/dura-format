@@ -151,3 +151,21 @@ test('items on a far page are kept and saved', async ({ page }) => {
   expect(isRed(res.samples[0]!.mean)).toBe(true);
   expect(isRed(res.samples[1]!.mean)).toBe(false);
 });
+
+test('Multi page view of 300 pages only draws previews near the viewport', async ({ page }) => {
+  await openPdf(page, BIG, 300);
+  await page.locator('#vGrid').click();
+  await expect(page.locator('#grid .gtile')).toHaveCount(300);
+  await expect(page.locator('#grid .gtile[data-i="0"]')).toHaveClass(/ready/);
+  const previews = () => page.locator('#grid .tpg canvas').count();
+  // About 15 are visible at 30%; the rest of the 300 must not be drawn.
+  expect(await previews()).toBeLessThan(100);
+
+  await page.evaluate(() => {
+    const main = document.getElementById('main')!;
+    main.scrollTop = main.scrollHeight;
+  });
+  await expect(page.locator('#grid .gtile[data-i="299"]')).toHaveClass(/ready/);
+  await expect(page.locator('#grid .gtile[data-i="0"]')).not.toHaveClass(/ready/);
+  expect(await previews()).toBeLessThan(100);
+});

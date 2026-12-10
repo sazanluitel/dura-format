@@ -1,7 +1,8 @@
 import { clamp } from '../geometry';
 import { MAX_SCALE, MIN_SCALE } from '../state';
 
-export const clampScale = (s: number): number => clamp(Math.round(s * 100) / 100, MIN_SCALE, MAX_SCALE);
+export const clampScale = (s: number, min = MIN_SCALE, max = MAX_SCALE): number =>
+  clamp(Math.round(s * 100) / 100, min, max);
 
 // One mouse-wheel notch (100 px) gives about the same step as the zoom buttons (x1.15).
 const WHEEL_RATE = 0.0015;
@@ -16,12 +17,12 @@ export function wheelFactor(deltaY: number, deltaMode: number): number {
 }
 
 /** Reads a typed zoom such as "85", "85%" or " 120 % ". Returns the scale (0.85) or null if invalid. */
-export function parseZoomInput(text: string): number | null {
+export function parseZoomInput(text: string, min = MIN_SCALE, max = MAX_SCALE): number | null {
   const m = /^\s*(\d{1,4}(?:[.,]\d+)?)\s*%?\s*$/.exec(text);
   if (!m) return null;
   const pct = parseFloat(m[1]!.replace(',', '.'));
   if (!Number.isFinite(pct) || pct <= 0) return null;
-  return clampScale(pct / 100);
+  return clampScale(pct / 100, min, max);
 }
 
 export const formatZoom = (scale: number): string => `${Math.round(scale * 100)}%`;

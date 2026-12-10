@@ -1122,6 +1122,154 @@ main {
   font-weight: 600;
   color: var(--acc);
 }
+/* Multi page view */
+main.grid .eo {
+  display: none !important;
+}
+main:not(.grid) .go {
+  display: none !important;
+}
+.pgsel {
+  height: 30px;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+.pgsel input {
+  font: inherit;
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  width: 104px;
+  padding: 0;
+}
+.pgsel input:focus {
+  outline: none;
+}
+.vsw button {
+  gap: 6px;
+}
+.vsw svg {
+  width: 15px;
+  height: 15px;
+}
+.vsw button.on {
+  color: var(--acc);
+}
+#grid {
+  --cw: 179px;
+  --ch: 253px;
+  position: relative;
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--cw));
+  justify-content: center;
+  align-content: start;
+  /* The column gap is also used by the drop marker in grid.ts. */
+  gap: 22px 16px;
+  padding: 28px 32px 80px;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.gtile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+}
+.tcell {
+  width: var(--cw);
+  height: var(--ch);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tpg {
+  position: relative;
+  background: #fff;
+  border-radius: 2px;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 0 0 1px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+.tpg canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.tpg .sk {
+  background: #f6f7f9;
+}
+.gtile.ready .sk {
+  display: none;
+}
+.gtile:hover .tpg {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 0 0 2px #cbd5e1;
+}
+.tn {
+  min-width: 26px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.gtile.sel .tpg {
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 0 0 3px var(--acc);
+}
+.gtile.sel .tn {
+  background: var(--acc);
+  color: #fff;
+}
+#grid:focus-visible .gtile.sel .tpg {
+  outline: 1px solid #fff;
+}
+.gtile.moving {
+  opacity: 0.35;
+}
+#grid.dragging,
+#grid.dragging * {
+  cursor: grabbing;
+}
+.tmark {
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--acc);
+  pointer-events: none;
+}
+.tdrag {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 70;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  font-size: 12px;
+  color: var(--ink);
+}
+.tdrag canvas {
+  width: 72px;
+  height: auto;
+  display: block;
+  box-shadow: 0 0 0 1px var(--line);
+}
 #toast {
   position: fixed;
   /* clear the 38px bottom bar */

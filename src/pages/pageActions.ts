@@ -9,16 +9,31 @@ import { pageEl, removePage, rerenderPage, updatePageUi } from '../viewer/viewer
 
 export type PageAction = 'del' | 'up' | 'down' | 'rot';
 
-export function deletePage(p: number): void {
-  const i = S.pord.indexOf(p);
-  if (i < 0 || S.pord.length <= 1) return;
-  S.pord.splice(i, 1);
-  removePage(p);
-  if (selectedItem()?.p === p) S.sel = null;
+/** Removes pages from the document in one undo step. At least one page always stays. */
+export function deletePages(keys: readonly number[]): boolean {
+  const drop = new Set(keys.filter((p) => S.pord.includes(p)));
+  if (!drop.size) return false;
+  if (drop.size >= S.pord.length) {
+    toast('A document needs at least one page');
+    return false;
+  }
+  S.pord = S.pord.filter((p) => !drop.has(p));
+  for (const p of drop) removePage(p);
+  const it = selectedItem();
+  if (it && drop.has(it.p)) S.sel = null;
   updatePageUi();
   ui();
   commit();
-  toast('Page deleted. Use Undo to bring it back.');
+  toast(
+    drop.size === 1
+      ? 'Page deleted. Use Undo to bring it back.'
+      : `${drop.size} pages deleted. Use Undo to bring them back.`,
+  );
+  return true;
+}
+
+export function deletePage(p: number): void {
+  if (S.pord.length > 1) deletePages([p]);
 }
 
 export function movePage(p: number, dir: -1 | 1): void {
@@ -35,10 +50,10 @@ export function movePage(p: number, dir: -1 | 1): void {
   commit();
 }
 
-/** Turns the page clockwise; everything placed or drawn on it turns with the paper. */
-export async function rotatePage(p: number): Promise<void> {
+/** Turns page p a quarter clockwise; everything placed or drawn on it turns with the paper. No commit. */
+function turnPage(p: number): boolean {
   const pg = S.pages[p];
-  if (!pg || S.pord.indexOf(p) < 0) return;
+  if (!pg || S.pord.indexOf(p) < 0) return false;
   const H = pg.h;
   for (const it of S.items) {
     if (it.p !== p) continue;
@@ -50,11 +65,22 @@ export async function rotatePage(p: number): Promise<void> {
   }
   for (const st of S.strokes) if (st.p === p) st.pts = st.pts.map(([x, y]) => rotatePointCW(x, y, H));
   S.prot[p] = ((S.prot[p] ?? 0) + 90) % 360;
-  await rerenderPage(p);
+  return true;
+}
+
+/** Turns pages clockwise in one undo step. */
+export async function rotatePages(keys: readonly number[]): Promise<void> {
+  const turned = [...new Set(keys)].filter(turnPage);
+  if (!turned.length) return;
+  for (const p of turned) await rerenderPage(p);
   drawItems();
-  paintPage(p);
+  for (const p of turned) paintPage(p);
   updatePageUi();
   commit();
+}
+
+export function rotatePage(p: number): Promise<void> {
+  return rotatePages([p]);
 }
 
 export async function pageAction(a: PageAction, p: number): Promise<void> {

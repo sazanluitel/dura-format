@@ -4,6 +4,7 @@ import { commitSoon, redo, undo } from '../actions';
 import { deleteItem, drawItems, setRotation } from './items';
 import { startEdit } from '../annotate/text';
 import { setTool } from '../ui/toolbar';
+import { handleGridKey, viewMode } from '../organize/view';
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select',
@@ -41,6 +42,10 @@ function onKeyDown(e: KeyboardEvent): void {
   if (mod && k === 'y') {
     e.preventDefault();
     redo();
+    return;
+  }
+  if (viewMode() === 'grid') {
+    handleGridKey(e);
     return;
   }
   if (mod) return;

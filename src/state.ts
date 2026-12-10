@@ -14,6 +14,10 @@ export const FONTS: Record<FontKey, string> = {
 export const MIN_SCALE = 0.5;
 export const MAX_SCALE = 3;
 export const DEFAULT_SCALE = 1.3;
+/** Zoom of the Multi page view: page previews are drawn at this many pixels per point (A4 at 0.3 is 179 px wide). */
+export const GRID_MIN_SCALE = 0.1;
+export const GRID_MAX_SCALE = 0.6;
+export const GRID_DEFAULT_SCALE = 0.3;
 
 export const isDrawTool = (t: string): t is DrawTool => (DRAW_TOOLS as readonly string[]).includes(t);
 

@@ -9,7 +9,7 @@ import { clearAll, copySelectedToAllPages, deleteItem, drawItems } from '../item
 import { setPlace } from '../library/carry';
 import { renderLib } from '../library/library';
 import { openDocument } from '../viewer/viewer';
-import { updateZoomField } from './statusbar';
+import { updateViewUi } from '../organize/view';
 import { buildPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 
@@ -38,7 +38,7 @@ export function ui(): void {
   byId<HTMLButtonElement>('bUndo').disabled = !history.canUndo;
   byId<HTMLButtonElement>('bRedo').disabled = !history.canRedo;
   byId('selAct').hidden = !it;
-  updateZoomField();
+  updateViewUi();
   byId('u-mm').className = S.unit === 'mm' ? 'on' : '';
   byId('u-cm').className = S.unit === 'cm' ? 'on' : '';
   document

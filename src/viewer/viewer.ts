@@ -12,6 +12,7 @@ import type { OpenedFile } from '../platform';
 import { loadPdf } from './pdfjs';
 import { anchorScroll, clampScale } from './zoomMath';
 import { updatePageInfo } from '../ui/statusbar';
+import { documentChanged } from '../events';
 import {
   dropView,
   ensureView,
@@ -138,6 +139,7 @@ export async function openDocuments(files: OpenedFile[], opts: { append?: boolea
     observePages();
     await renderDocument();
     renderLib();
+    documentChanged('open');
     commit();
     toast(
       files.length > 1

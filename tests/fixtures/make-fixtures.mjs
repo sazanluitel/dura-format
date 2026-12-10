@@ -77,6 +77,25 @@ export async function makeFixtures() {
       (i) => `Page ${i + 1}`,
     ),
   );
+  // Page n is 400 + 10n points wide, so the saved order can be read from the page widths.
+  writeFileSync(
+    join(here, 'ten-pages.pdf'),
+    await pdf(
+      Array.from({ length: 10 }, (_, i) => [410 + i * 10, 600]),
+      (i) => `Page ${i + 1}`,
+    ),
+  );
+  // Landscape pages, for merging.
+  writeFileSync(
+    join(here, 'two-landscape.pdf'),
+    await pdf(
+      [
+        [800, 450],
+        [820, 460],
+      ],
+      (i) => `Extra ${i + 1}`,
+    ),
+  );
   mkdirSync(join(here, 'generated'), { recursive: true });
   writeFileSync(
     join(here, 'generated', 'pages-300.pdf'),

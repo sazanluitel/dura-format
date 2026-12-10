@@ -71,6 +71,18 @@ export function startEdit(it: TextItem): void {
 export const fontSpec = (it: TextItem, px: number): string =>
   `${it.bold ? 700 : 400} ${px}px ${FONTS[it.font]}`;
 
+/** Draws a text item's lines with its top-left corner at the origin, at k pixels per point. */
+export function drawTextItem(x: CanvasRenderingContext2D, it: TextItem, k: number): void {
+  x.save();
+  x.font = fontSpec(it, it.fs * k);
+  x.fillStyle = it.color;
+  x.textBaseline = 'middle';
+  it.text
+    .split('\n')
+    .forEach((line, i) => x.fillText(line, 0.15 * it.fs * k, (0.1 + (i + 0.5) * 1.25) * it.fs * k));
+  x.restore();
+}
+
 /** Renders a text item at 4x so any font, including Devanagari, looks exactly as on screen. */
 export function textPng(it: TextItem): string {
   const k = 4;
@@ -79,11 +91,6 @@ export function textPng(it: TextItem): string {
   c.height = Math.ceil((it.h ?? 0) * k);
   const x = c.getContext('2d');
   if (!x) throw new Error('Canvas is not available');
-  x.font = fontSpec(it, it.fs * k);
-  x.fillStyle = it.color;
-  x.textBaseline = 'middle';
-  it.text
-    .split('\n')
-    .forEach((line, i) => x.fillText(line, 0.15 * it.fs * k, (0.1 + (i + 0.5) * 1.25) * it.fs * k));
+  drawTextItem(x, it, k);
   return c.toDataURL('image/png');
 }
