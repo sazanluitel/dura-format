@@ -8,3 +8,7 @@ tests/fixtures/*.pdf
 tests/fixtures/*.png
 package-lock.json
 AGENT.md
+
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/

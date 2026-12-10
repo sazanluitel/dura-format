@@ -51,8 +51,8 @@ export function initSaveSelected(): void {
     const name = r.value;
     dlg.close();
     void runSave(async () => {
-      await platform().saveCopy(await buildPdf(pages), name);
-      toast(`Saved ${pages.length === 1 ? '1 page' : `${pages.length} pages`} as ${name}`);
+      const saved = await platform().saveCopy(await buildPdf(pages), name);
+      if (saved) toast(`Saved ${pages.length === 1 ? '1 page' : `${pages.length} pages`} as ${saved}`);
     });
   });
 }

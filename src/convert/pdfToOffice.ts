@@ -40,10 +40,11 @@ async function readPages(pages: readonly number[]): Promise<PageText[]> {
   return out;
 }
 
-function reportSkipped(pages: readonly PageText[], what: string): void {
+function reportSaved(pages: readonly PageText[], name: string | null): void {
+  if (!name) return;
   const empty = pages.filter((pt) => !pt.lines.length).length;
   const tail = empty ? ` (${empty === 1 ? '1 page has' : `${empty} pages have`} no text)` : '';
-  toast(`Saved as ${what}${tail}`);
+  toast(`Saved ${name}${tail}`);
 }
 
 /** One sheet per page; columns are guessed from the gaps between pieces of text. */
@@ -52,8 +53,7 @@ export async function savePagesAsExcel(pages: readonly number[]): Promise<void> 
   const sheets: Sheet[] = read
     .filter((pt) => pt.lines.length)
     .map((pt) => ({ name: `Page ${pt.n}`, rows: tableRows(pt.lines) }));
-  await platform().saveCopy(buildXlsx(sheets), officeFileName(S.name, 'xlsx'));
-  reportSkipped(read, 'Excel');
+  reportSaved(read, await platform().saveCopy(buildXlsx(sheets), officeFileName(S.name, 'xlsx')));
 }
 
 const twip = (pt: number): number => Math.max(0, Math.round(pt * 20));
@@ -124,6 +124,6 @@ export async function savePagesAsWord(pages: readonly number[]): Promise<void> {
     };
   });
   const blob = await Packer.toBlob(new Document({ sections }));
-  await platform().saveCopy(new Uint8Array(await blob.arrayBuffer()), officeFileName(S.name, 'docx'));
-  reportSkipped(read, 'Word');
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  reportSaved(read, await platform().saveCopy(bytes, officeFileName(S.name, 'docx')));
 }

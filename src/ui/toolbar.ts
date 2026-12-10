@@ -163,10 +163,10 @@ function save(): void {
     return;
   }
   void runSave(async () => {
-    const name = signedFileName(S.name);
-    await platform().saveCopy(await buildPdf(), name);
+    const saved = await platform().saveCopy(await buildPdf(), signedFileName(S.name));
+    if (!saved) return;
     markSaved();
-    toast(`Saved a signed copy: ${name}`);
+    toast(`Saved a signed copy: ${saved}`);
   });
 }
 

@@ -1,3 +1,4 @@
+import { isTauri } from '@tauri-apps/api/core';
 import { byId } from '../ui/dom';
 import { confirmDialog } from '../ui/confirm';
 import { hasUnsavedChanges } from '../document/unsaved';
@@ -13,7 +14,8 @@ function secureEnough(): boolean {
  * could break code it loads later, such as the Word converter.
  */
 export function registerServiceWorker(): void {
-  if (!import.meta.env.PROD || !('serviceWorker' in navigator) || !secureEnough()) return;
+  // The desktop app has its files on disk already and updates through its installer.
+  if (!import.meta.env.PROD || isTauri() || !('serviceWorker' in navigator) || !secureEnough()) return;
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js', { scope: './' }).then(watchForUpdates, (err: unknown) => {
       // The app still works online without it; only offline use is lost.

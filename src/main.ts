@@ -2,6 +2,7 @@
 import { S } from './state';
 import { setPlatform } from './platform';
 import { createWebPlatform } from './platform/web';
+import { isTauri } from '@tauri-apps/api/core';
 import { initToolbar, loadUnit, ui } from './ui/toolbar';
 import { initKeyboard } from './items/keyboard';
 import { initDragDrop } from './ui/dragdrop';
@@ -17,7 +18,8 @@ import { initViews } from './organize/view';
 import { initTools } from './organize/tools';
 import { initSaveSelected } from './organize/saveSelected';
 
-const platform = createWebPlatform();
+// The desktop app runs the same page inside Tauri; only the platform layer differs.
+const platform = isTauri() ? (await import('./platform/tauri')).createTauriPlatform() : createWebPlatform();
 setPlatform(platform);
 
 loadUnit();

@@ -1,6 +1,6 @@
 import { S } from '../state';
 import { toast } from '../ui/dom';
-import { platform } from '../platform';
+import { sinkFor } from '../platform';
 import { renderComposite } from '../render/composite';
 import { exportScale, pageImageFileName } from './imageMath';
 
@@ -15,7 +15,11 @@ const JPEG_QUALITY = 0.92;
 export async function savePagesAsImages(pages: readonly number[], format: ImageFormat): Promise<void> {
   if (!pages.length) throw new Error('There are no pages to save');
   const mime = format === 'jpg' ? 'image/jpeg' : 'image/png';
+  // One page: a normal save. Several: the place is chosen once for all of them.
+  const sink = await sinkFor(pages.length);
+  if (!sink) return;
   let saved = 0;
+  let last = '';
   for (const p of pages) {
     const size = S.pages[p];
     if (!size) throw new Error(`Page ${p + 1} is not part of the open document`);
@@ -28,11 +32,12 @@ export async function savePagesAsImages(pages: readonly number[], format: ImageF
       );
       if (!blob) throw new Error('The page is too large to save as an image');
       const name = pageImageFileName(S.name, S.pord.indexOf(p) + 1, format);
-      await platform().saveCopy(new Uint8Array(await blob.arrayBuffer()), name);
+      last = await sink.write(new Uint8Array(await blob.arrayBuffer()), name);
+      if (!last) return;
       saved++;
     } finally {
       job.canvas.width = job.canvas.height = 0;
     }
   }
-  toast(saved === 1 ? 'Saved 1 page as an image' : `Saved ${saved} pages as images`);
+  toast(saved === 1 ? `Saved ${last}` : `Saved ${saved} pages as images`);
 }

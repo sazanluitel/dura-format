@@ -21,7 +21,7 @@ test('PDF to Excel puts each page on a sheet, table cells in columns, amounts as
 }) => {
   await openPdf(page, fixture('text-table.pdf'), 2);
   const files = await convert(page, 'Excel');
-  await expect(page.locator('#toast')).toContainText('Saved as Excel');
+  await expect(page.locator('#toast')).toContainText('Saved text-table.xlsx');
   expect(files['xl/workbook.xml']).toContain('<sheet name="Page 1"');
   expect(files['xl/workbook.xml']).toContain('<sheet name="Page 2"');
   const sheet = files['xl/worksheets/sheet1.xml']!;
@@ -41,7 +41,7 @@ test('PDF to Excel puts each page on a sheet, table cells in columns, amounts as
 test('PDF to Word gives editable paragraphs and keeps page size and orientation', async ({ page }) => {
   await openPdf(page, fixture('text-table.pdf'), 2);
   const files = await convert(page, 'Word');
-  await expect(page.locator('#toast')).toContainText('Saved as Word');
+  await expect(page.locator('#toast')).toContainText('Saved text-table.docx');
   const doc = files['word/document.xml']!;
   expect(doc).toContain('Quarterly Report');
   // The two wrapped lines become one paragraph.

@@ -3,7 +3,18 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 
 export default tseslint.config(
-  { ignores: ['dist/', 'legacy/', 'public/', 'node_modules/', 'test-results/', 'playwright-report/'] },
+  {
+    ignores: [
+      'dist/',
+      'legacy/',
+      'public/',
+      'node_modules/',
+      'test-results/',
+      'playwright-report/',
+      'src-tauri/target/',
+      'src-tauri/gen/',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   prettier,
@@ -16,6 +27,13 @@ export default tseslint.config(
   {
     files: ['**/*.mjs', 'scripts/**', 'tests/fixtures/**'],
     languageOptions: { globals: { process: 'readonly', console: 'readonly', Buffer: 'readonly' } },
+  },
+  {
+    // Code inside page.evaluate() runs in the app's page.
+    files: ['tests/desktop/**'],
+    languageOptions: {
+      globals: { window: 'readonly', document: 'readonly', navigator: 'readonly', setTimeout: 'readonly' },
+    },
   },
   {
     files: ['scripts/pwa/sw-template.js'],

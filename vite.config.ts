@@ -22,6 +22,10 @@ export default defineConfig({
   optimizeDeps: {
     include: ['pdfjs-dist', 'pdf-lib'],
   },
+  server: {
+    // Rust builds write thousands of files there; watching them would slow the dev server down.
+    watch: { ignored: ['**/src-tauri/**'] },
+  },
   // The production preview serves the same security headers as the real server (docs/DEPLOY.md).
   preview: {
     headers: SECURITY_HEADERS,

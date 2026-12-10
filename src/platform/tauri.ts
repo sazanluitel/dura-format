@@ -1,0 +1,127 @@
+import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
+import { open, save, type DialogFilter } from '@tauri-apps/plugin-dialog';
+import { exists, readFile, writeFile } from '@tauri-apps/plugin-fs';
+import type { FileSink, OpenedFile, Platform } from './index';
+import { printPdf } from './web';
+import { toast } from '../ui/dom';
+import { basename, dirname, freeName, join, samePath, withExtension } from './paths';
+
+const PDF_FILTER: DialogFilter = { name: 'PDF', extensions: ['pdf'] };
+const IMAGE_FILTER: DialogFilter = {
+  name: 'Images',
+  extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'tif', 'tiff'],
+};
+const SAVE_FILTERS: Record<string, DialogFilter> = {
+  pdf: PDF_FILTER,
+  jpg: { name: 'JPEG image', extensions: ['jpg', 'jpeg'] },
+  png: { name: 'PNG image', extensions: ['png'] },
+  docx: { name: 'Word document', extensions: ['docx'] },
+  xlsx: { name: 'Excel workbook', extensions: ['xlsx'] },
+};
+
+/**
+ * Files the user opened in this session. Save never writes over one of them (the original PDF is never
+ * changed), and the Save dialog starts in the folder of the latest one.
+ */
+const originals: string[] = [];
+let lastFolder = '';
+
+function remember(path: string): void {
+  if (!originals.some((o) => samePath(o, path))) originals.push(path);
+  lastFolder = dirname(path) || lastFolder;
+}
+
+async function readPaths(paths: string[]): Promise<OpenedFile[]> {
+  const files: OpenedFile[] = [];
+  for (const path of paths) {
+    files.push({ name: basename(path), bytes: await readFile(path) });
+    remember(path);
+  }
+  return files;
+}
+
+const asList = (picked: string | string[] | null): string[] =>
+  picked === null ? [] : Array.isArray(picked) ? picked : [picked];
+
+async function pick(filter: DialogFilter, multiple: boolean): Promise<OpenedFile[]> {
+  const picked = await open({ multiple, filters: [filter], defaultPath: lastFolder || undefined });
+  return readPaths(asList(picked));
+}
+
+function refuseOriginal(path: string): void {
+  if (originals.some((o) => samePath(o, path)))
+    throw new Error('that is the original file. Choose another name: the original is never replaced');
+}
+
+async function saveCopy(bytes: Uint8Array, suggestedName: string): Promise<string | null> {
+  const ext = /\.([a-z0-9]+)$/i.exec(suggestedName)?.[1]?.toLowerCase() ?? '';
+  const filter = SAVE_FILTERS[ext];
+  const chosen = await save({
+    defaultPath: lastFolder ? join(lastFolder, suggestedName) : suggestedName,
+    filters: filter ? [filter] : [],
+  });
+  if (!chosen) return null;
+  const path = ext ? withExtension(chosen, ext) : chosen;
+  refuseOriginal(path);
+  await writeFile(path, bytes);
+  lastFolder = dirname(path) || lastFolder;
+  return basename(path);
+}
+
+/** Several files: pick a folder once; a name already taken there gets " (2)" instead of replacing it. */
+async function saveMany(count: number): Promise<FileSink | null> {
+  const folder = await open({
+    directory: true,
+    title: `Choose a folder for the ${count} files`,
+    defaultPath: lastFolder || undefined,
+  });
+  if (typeof folder !== 'string') return null;
+  lastFolder = folder;
+  return {
+    write: async (bytes, name) => {
+      const free = await freeName(name, (n) => exists(join(folder, n)));
+      const path = join(folder, free);
+      refuseOriginal(path);
+      await writeFile(path, bytes);
+      return free;
+    },
+  };
+}
+
+/**
+ * The app receives PDFs from the system (Open with, double-click, a second launch) through the Rust side,
+ * which queues them; this takes the queue now and whenever Rust says there is more.
+ */
+function onExternalOpen(cb: (files: OpenedFile[]) => void): void {
+  let busy = Promise.resolve();
+  const take = () => {
+    busy = busy.then(async () => {
+      try {
+        const paths = await invoke<string[]>('take_opened_files');
+        if (paths.length) cb(await readPaths(paths));
+      } catch (err) {
+        console.error('Could not open the PDF the system handed over', err);
+        toast('Could not open this PDF');
+      }
+    });
+  };
+  // Listen first, then take what is already queued, so nothing sent in between is missed.
+  listen('open-files', take).then(take, (err: unknown) => {
+    console.error('Could not listen for PDFs opened by the system', err);
+    take();
+  });
+}
+
+export function createTauriPlatform(): Platform {
+  return {
+    openPdf: async () => (await pick(PDF_FILTER, false))[0] ?? null,
+    openPdfs: () => pick(PDF_FILTER, true),
+    openImages: () => pick(IMAGE_FILTER, true),
+    onExternalOpen,
+    saveCopy,
+    saveMany,
+    // Same as the browser: the webview's own PDF viewer prints from an off-screen frame.
+    printPdf,
+  };
+}

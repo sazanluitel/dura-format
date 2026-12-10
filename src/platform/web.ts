@@ -59,7 +59,7 @@ let printUrl: string | null = null;
  * quality. The previous frame is kept until the next print, because the print dialog may still be open.
  * If the browser will not print from a frame, the PDF opens in a new tab to print from there.
  */
-async function printPdf(bytes: Uint8Array): Promise<void> {
+export async function printPdf(bytes: Uint8Array): Promise<void> {
   printFrame?.remove();
   if (printUrl) URL.revokeObjectURL(printUrl);
   const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
@@ -128,7 +128,17 @@ export function createWebPlatform(): Platform {
     openPdfs: () => pickFiles('application/pdf', true),
     openImages: () => pickFiles('image/*', true),
     onExternalOpen,
-    saveCopy: async (bytes, name) => download(bytes, name),
+    saveCopy: async (bytes, name) => {
+      download(bytes, name);
+      return name;
+    },
+    // Downloads go to the browser's download folder; it may ask once to allow several.
+    saveMany: async () => ({
+      write: async (bytes, name) => {
+        download(bytes, name);
+        return name;
+      },
+    }),
     printPdf,
   };
 }

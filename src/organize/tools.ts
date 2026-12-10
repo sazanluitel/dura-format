@@ -1,7 +1,7 @@
 import { S } from '../state';
 import { byId, toast } from '../ui/dom';
 import { hasDocument } from '../document/sources';
-import { platform, type OpenedFile } from '../platform';
+import { platform, sinkFor, type OpenedFile } from '../platform';
 import { openDocuments } from '../viewer/viewer';
 import { openFromPicker, runSave, targetPages } from '../ui/toolbar';
 import { onDocumentChange } from '../events';
@@ -140,8 +140,10 @@ async function runSplit(parts: number[][]): Promise<void> {
   splitting = true;
   let saved = 0;
   try {
+    const sink = await sinkFor(parts.length);
+    if (!sink) return;
     for await (const bytes of buildParts(parts)) {
-      await platform().saveCopy(bytes, partFileName(S.name, saved + 1));
+      if (!(await sink.write(bytes, partFileName(S.name, saved + 1)))) return;
       saved++;
       if (saved < parts.length) toast(`Saving part ${saved + 1} of ${parts.length}…`);
     }

@@ -3,6 +3,11 @@ export interface OpenedFile {
   bytes: Uint8Array;
 }
 
+export interface FileSink {
+  /** Saves one file and resolves the name used, which differs if that name was already taken. */
+  write(bytes: Uint8Array, name: string): Promise<string>;
+}
+
 /** The only place where the web (PWA) and desktop (Tauri) builds may differ. */
 export interface Platform {
   /** Shows a file picker. Resolves null if the user cancels. */
@@ -13,9 +18,16 @@ export interface Platform {
   openImages(): Promise<OpenedFile[]>;
   /** PDFs opened by the operating system ("Open with", double-click); several at once open as one document. */
   onExternalOpen(cb: (files: OpenedFile[]) => void): void;
-  /** Save always writes a new file; the original PDF is never overwritten. The type follows the name's extension. */
-  saveCopy(bytes: Uint8Array, suggestedName: string): Promise<void>;
-  saveAs?(bytes: Uint8Array, suggestedName: string): Promise<void>;
+  /**
+   * Saves one new file; the original PDF is never overwritten. The type follows the name's extension.
+   * Resolves the name it was saved under (the user may change it), or null if the user cancelled.
+   */
+  saveCopy(bytes: Uint8Array, suggestedName: string): Promise<string | null>;
+  /**
+   * Somewhere to save the several files of one action (Split parts, one image per page), chosen once.
+   * Resolves null if the user cancelled.
+   */
+  saveMany(count: number): Promise<FileSink | null>;
   /** Opens the system print dialog for a PDF. */
   printPdf(bytes: Uint8Array): Promise<void>;
 }
@@ -29,4 +41,13 @@ export function setPlatform(p: Platform): void {
 export function platform(): Platform {
   if (!current) throw new Error('Platform not initialised');
   return current;
+}
+
+/**
+ * Where the files of one action go: a single file gets the normal Save (name and place), several share
+ * one chosen place. A sink's write resolves '' if the user cancelled a single save.
+ */
+export async function sinkFor(count: number): Promise<FileSink | null> {
+  if (count === 1) return { write: async (bytes, name) => (await platform().saveCopy(bytes, name)) ?? '' };
+  return platform().saveMany(count);
 }
