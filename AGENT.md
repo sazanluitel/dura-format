@@ -1,0 +1,272 @@
+# AGENT.md — PDF Sign & Stamp
+
+Read this whole file before doing anything. It is the source of truth for what this project is, what has already been decided, and how to work on it. When this file and your own assumptions disagree, this file wins. When the user's latest instruction disagrees with this file, the user wins, and you update this file to match.
+
+---
+
+## 1. What this project is
+
+A PDF tool for signing, stamping, annotating and rearranging PDF pages. It runs fully offline: no PDF or image ever leaves the user's computer.
+
+**Today:** a single, working file, `pdf-sign-stamp.html` (≈720 lines, vanilla JS, no build step). It is the reference implementation. Every feature in it works and has been tested.
+
+**Goal:** turn it into one codebase that ships as:
+1. a **PWA** (installable web app, hosted on the user's own server over HTTPS), and
+2. a **Tauri 2 desktop app** for Windows, macOS and Linux that can be set as the **default PDF app**.
+
+Over time it grows into a general PDF toolkit (merge, split, compress, passwords…).
+
+The user is an engineer, works on Windows, and is in Nepal. Text input must support **Nepali (Devanagari)**.
+
+---
+
+## 2. Rules for the agent
+
+1. **Work one phase at a time** (section 8). Finish it, show the result, and wait for the user before starting the next.
+2. **Feature parity first.** Porting must not change behaviour. If the reference file does something, the new code does the same thing, unless the user says otherwise.
+3. **Do not re-add removed features** (section 4). The user removed them deliberately.
+4. **Do not add features nobody asked for.** Suggest them in one line, and let the user decide.
+5. **Licences:** only permissive dependencies (MIT, Apache-2.0, BSD, ISC). **Never** GPL or AGPL (MuPDF is AGPL, so never use it). Ask before adding any dependency that is more than a small utility.
+6. **Keep the UI professional** (section 6). No emoji anywhere in the UI. No playful wording.
+7. **Run the tests** before saying something works. For anything visual, check the exported PDF, not only the screen.
+8. **Small commits** with clear messages, one logical change each.
+9. When you finish a phase, update section 9 (Status) of this file.
+10. Explain things to the user in plain language. They are an engineer but want short, direct answers.
+
+---
+
+## 3. Current features (reference: `pdf-sign-stamp.html`)
+
+### 3.1 Opening and layout
+- Open a PDF with the button in the empty canvas, by dropping a PDF anywhere on the window, or with the folder icon at the far left of the toolbar (to open another PDF later).
+- All pages render one below another. Each page is labelled **"Page N of M"**.
+- Zoom from 50% to 300% (default 130%).
+- Left sidebar: app name, **Units** switch (mm / cm), **Images** library, footer "Files stay on this computer".
+- Top toolbar (one row): open, tools, colours, tool options, then on the right: copy-to-all-pages and delete (only when an item is selected), undo, redo, zoom, Clear, **Save**.
+
+### 3.2 Image library (signatures, stamps, logos — any image)
+- **Upload multiple images** at once (PNG, JPG, WebP), via the upload area, the **+ Add** button, or by dropping images on the window or the upload area.
+- Images are used **exactly as uploaded**. The only processing: images are scaled to at most 1600 px on the long side, and fully transparent margins are trimmed. *There is no background removal* (it was removed on purpose).
+- Shown as a **grid of small square tiles** (4 per row). Hovering a tile shows a small × to delete it (also deletes its copies on the pages).
+- A **search box** appears when there are more than 9 images (filters by file name).
+- One **size panel** at the top of the library, for the image last clicked: small live preview, name, and **W** and **H** inputs in the current unit. Width and height are independent (no aspect lock). Changing them updates the preview and every placed copy that has not been individually resized.
+- Default size for a new image: **40 mm on its long side**, proportional.
+- Library and sizes are remembered in the browser (`localStorage` keys: `ss-lib`, `ss-unit`). Older keys `ss-sign`, `ss-stamp`, `ssz-sign`, `ssz-stamp` are migrated into the library once.
+
+### 3.3 Placing images ("carry it on the cursor")
+- **Click a tile** to make it **active** (blue ring). The tile is then carried on the cursor: a translucent preview of the image at its real size follows the mouse **only while the mouse is over a page**. The normal cursor is hidden over pages while carrying.
+- **Single click** on a page places a copy. The image stays active, so the user can keep stamping on any page.
+- **Double-click** on a page releases the image. The first click of a double-click must not leave a copy (currently implemented by undoing the placement made within the last 600 ms).
+- **Esc**, clicking the active tile again, or choosing any toolbar tool also releases it.
+- Tiles can also be dragged and dropped onto a page.
+- If exactly one image is uploaded while a PDF is open, it becomes active automatically (after it has finished loading).
+
+### 3.4 Placed items (images and text)
+- Click to select. Selected items show thin blue corner handles, a round rotate handle above, and a small round delete button.
+- **Move:** drag. Arrow keys nudge 1 pt (Shift: 10 pt).
+- **Resize:** drag any corner. Free width and height (Shift keeps proportions). The opposite corner stays fixed, including when the item is rotated. Resizing gives that one copy its own size; others keep the library default.
+- **Rotate:** drag the rotate handle. It snaps to 0°, 90°, 180° and 270° within 3°; Shift snaps to 15° steps. Keys `[` and `]` rotate 1° (Shift: 15°).
+- **Delete:** the × button, Delete or Backspace.
+- **Copy to all pages:** copies the selected item (with its position, size and rotation) to every other page.
+
+### 3.5 Text tool
+- Click on a page to create a text box, type immediately, Enter for a new line. Empty boxes are removed when you click away.
+- Double-click (or Enter when selected) to edit again.
+- Options shown in the toolbar while the text tool is active or a text box is selected: font (**Sans** = Inter, **Serif** = Georgia, **Handwriting** = Caveat — all with **Noto Sans Devanagari** as fallback), size in pt, bold, colour. Changing them updates the selected text box.
+- Dragging the text box's corner scales the font size.
+
+### 3.6 Drawing tools
+- **Pen**, **Highlighter** (35% opacity), **Line**, **Arrow**, **Rectangle**, **Eraser**.
+- Colour dots: `#111111`, `#1d3fb8`, `#c81e1e`, `#15803d`, `#facc15`, plus a rainbow dot for any custom colour.
+- A size slider, remembered **per tool** (defaults: pen 2, highlighter 14, line/arrow/rect 2, eraser 16, in pt).
+- Shift while drawing a line or arrow snaps to 15° steps.
+- The **eraser erases only drawings**, never the PDF itself or placed images and text.
+- Drawings live on a separate ink layer per page, which is shown and exported with **multiply** blending, so highlights sit under the page text.
+
+### 3.7 Tool cursors
+- Pen: pencil icon whose tip is the current colour; the hotspot is at the tip.
+- Highlighter: marker icon with a colour bar.
+- Text: I-beam with a small coloured "T".
+- Eraser: a circle the actual size of the eraser (follows size and zoom).
+- Line, arrow, rectangle: crosshair. Select: normal arrow, move cursor over items.
+- All cursors are SVG data URLs with a white outline so they stay visible on dark areas.
+
+### 3.8 Page tools
+A small vertical column of icon buttons beside each page's top-right corner, sticky while scrolling a tall page; it tucks inside the page edge when there is no room beside it. Tooltips:
+- **Delete this page** (×). Disabled when only one page is left.
+- **Move page up / Move page down.** Disabled on the first / last page.
+- **Rotate page 90°** clockwise. Everything placed or drawn on the page turns with the paper.
+- All page changes work with undo and redo.
+
+### 3.9 Undo / redo
+- Toolbar buttons, Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z. Up to 150 steps.
+- Covers placing, moving, resizing, rotating, deleting, copy-to-all, text edits, drawing, erasing, Clear, and all page operations.
+
+### 3.10 Keyboard shortcuts
+`V` select · `T` text · `P` pen · `H` highlighter · `L` line · `A` arrow · `R` rectangle · `E` eraser · `Esc` back to select / release the carried image. Shortcuts are only shown in tooltips, never as help text in the sidebar.
+
+### 3.11 Save
+- **Save** downloads a **new file** named `<original name>-signed.pdf`. **The original PDF is never changed.** This is the user's explicit decision.
+- The export applies page order, deletions and rotations, then draws images, text and the ink layer.
+- Text is exported as a high-resolution image (4× scale) so any font and Nepali text look exactly as on screen. The ink layer is exported per page as one image at 3× scale with multiply blending.
+
+---
+
+## 4. Removed on purpose: do not add back
+- Background removal for images (in any form: auto, colour pick, "smart", strength slider, ink recolour).
+- Fixed "Signature" and "Stamp" slots and the "Place on page" button (replaced by the image library and click-to-carry).
+- The "Selected item" sidebar panel (rotation input, size inputs).
+- The "Adjust" section.
+- Keyboard shortcut help text in the sidebar.
+- The Open PDF button at the top of the sidebar.
+- Emoji anywhere in the UI.
+
+---
+
+## 5. Technical notes (important for a correct port)
+
+### 5.1 Libraries
+- **pdf.js 3.11.174** renders pages (worker loaded as a blob so it works from `file://`).
+- **pdf-lib 1.17.1** builds the saved PDF. It has had no release since 2021. It works for everything here, but cannot encrypt PDFs.
+- Both are loaded from cdnjs in the reference file. **In the new project, bundle them** (npm), so the app works offline and inside Tauri.
+
+### 5.2 Coordinates
+- Everything on a page is stored in **PDF points (1/72 inch)**, measured from the **top-left of the page as displayed**, which is after the page's own rotation and any rotation added by the user.
+- Screen pixels = points × zoom.
+- mm → points: `mm * 72 / 25.4`.
+- Page identity: each page keeps its **original index** in the source PDF (`p`). Items and strokes reference `p`. Page order is a separate array (`pord`), and added rotation per page is another (`prot`, 0/90/180/270). Deleted pages are removed from `pord` only, so undo can restore them.
+- Rotating a page clockwise maps every point `(x, y)` to `(H − y, x)`, where `H` is the page height before rotating. Item centres move the same way, and each item's own rotation gains +90°.
+
+### 5.3 Export geometry
+- Total page rotation `R` = the page's original `/Rotate` + the user's added rotation.
+- A displayed point `(dx, dy)` maps to PDF user space using the crop box `cb`:
+  - R = 0: `(cb.x + dx, cb.y + cb.height − dy)`
+  - R = 90: `(cb.x + dy, cb.y + dx)`
+  - R = 180: `(cb.x + cb.width − dx, cb.y + dy)`
+  - R = 270: `(cb.x + cb.width − dy, cb.y + cb.height − dx)`
+- pdf-lib's `drawImage` rotates around the image's **bottom-left corner**, counter-clockwise. For an item with centre `(cx, cy)` in user space, size `w × h`, on-screen rotation `r` (clockwise), use `θ = R − r` and draw at `x = cx − (w/2)cosθ + (h/2)sinθ`, `y = cy − (w/2)sinθ − (h/2)cosθ`, with `rotate: degrees(θ)`.
+- Page order and deletion: remove all pages, then re-add the original page objects in `pord` order, then `setRotation` on each.
+- These formulas are verified. Keep them, and keep tests for them (section 7).
+
+### 5.4 Known limits (fix in the phases below, not ad hoc)
+- Every page is rendered at once, so very large PDFs are slow (Phase 2).
+- The image library lives in `localStorage`, which can run out of space with many images. Move it to IndexedDB (Phase 1).
+- Encrypted PDFs are opened with `ignoreEncryption`; forms are not specially handled.
+- Text and drawings are flattened into images on export (by design, for exact Nepali rendering).
+
+---
+
+## 6. Design rules
+
+- Calm, neutral, professional document-tool look: white panels, `#f3f4f6` workspace, `#111827` ink, one blue accent `#2563eb` used only for selection and active states, red `#dc2626` only for delete.
+- Font: Inter (UI). Icon-only toolbar buttons with tooltips, 18 px stroke icons, 34 px targets.
+- No emoji, no gradients, no playful copy. Labels are short and in sentence case.
+- Sidebar ≈ 280 px. Compact controls. Nothing overflows its box at any unit or value.
+- Must work in light conditions on Windows at 100–150% scaling; later add a dark theme only if asked.
+
+---
+
+## 7. Testing
+
+- **Unit tests (Vitest):** unit conversion, page-rotation point mapping, export geometry (section 5.3) for R = 0/90/180/270 and item rotations, undo/redo snapshots.
+- **End-to-end tests (Playwright, Chromium):** these mirror the checks already done on the reference file:
+  1. Open a 3-page PDF, upload images, carry one and place it on pages 1 and 2, resize one copy from a corner, rotate one, save. Rasterize the saved PDF (e.g. `pdftoppm`) and check that the items are where they were on screen.
+  2. Rotate a page with an image and a pen stroke on it; check the saved page has `/Rotate 90` and the content turned with it.
+  3. Move a page up, delete a page, undo, redo; check the saved page order and count.
+  4. Type Nepali text (`नमस्ते`) and check it appears in the saved PDF.
+  5. Double-click while carrying an image: the image is released and no extra copy is left.
+- Keep small fixture PDFs and PNGs in `tests/fixtures/`.
+
+---
+
+## 8. Plan
+
+### Target stack
+- Vite + TypeScript (strict), no UI framework unless the user agrees (the app is canvas- and DOM-heavy; plain TS modules are enough).
+- pdf.js + pdf-lib from npm.
+- PWA: a web app manifest, a service worker for offline use (e.g. `vite-plugin-pwa`), and file handling.
+- Desktop: **Tauri 2** with the official dialog, fs and single-instance plugins. Check the current Tauri docs for exact APIs and config keys before writing them.
+
+### Target structure
+```
+pdf-studio/                 (final name to be decided by the user)
+  index.html
+  src/
+    main.ts
+    state.ts                app state, history (undo/redo)
+    viewer/                 page rendering, zoom, visible-page rendering, thumbnails
+    pages/                  delete, move, rotate (later: insert, merge, split)
+    annotate/               text, pen, highlighter, shapes, eraser, cursors
+    items/                  placed items: select, move, resize, rotate, copy to all
+    library/                image library (IndexedDB), carry-on-cursor
+    export/                 building the saved PDF (section 5.3)
+    platform/
+      index.ts              Platform interface
+      web.ts                browser / PWA implementation
+      tauri.ts              desktop implementation
+    ui/                     toolbar, sidebar, toasts, icons, styles
+  public/                   manifest, icons
+  src-tauri/                Rust shell, tauri.conf.json, capabilities
+  tests/                    unit + e2e + fixtures
+  .github/workflows/        CI and release builds
+  legacy/pdf-sign-stamp.html   the reference file, kept unchanged
+```
+
+### Platform interface
+Only `platform/` may differ between web and desktop. Everything else calls this:
+```ts
+interface Platform {
+  openPdf(): Promise<OpenedFile | null>;            // file picker
+  onExternalOpen(cb: (f: OpenedFile) => void): void; // PDF opened by the OS ("Open with", double-click)
+  saveCopy(bytes: Uint8Array, suggestedName: string): Promise<void>; // Save: always a new file
+  saveAs?(bytes: Uint8Array, suggestedName: string): Promise<void>;  // only if the user asks for it
+}
+interface OpenedFile { name: string; bytes: Uint8Array; }
+```
+Save keeps the user's decision: **always a new file, never overwrite the original.** Do not add overwrite unless the user asks.
+
+### Phases
+**Phase 1: Port (no new features)**
+- Set up the Vite + TS project, ESLint + Prettier, Vitest, Playwright.
+- Move `pdf-sign-stamp.html` to `legacy/` unchanged.
+- Port every feature in section 3 into the module structure. Bundle pdf.js and pdf-lib.
+- Move the image library from `localStorage` to IndexedDB, migrating existing `ss-lib` data.
+- Write the unit and e2e tests from section 7.
+- Done when: the app behaves the same as the legacy file, all tests pass, and `npm run build` produces a static site.
+
+**Phase 2: Viewer for large PDFs**
+- Render only pages near the viewport (placeholders of the right size for the rest); re-render on zoom.
+- Optional page thumbnail sidebar (ask the user first).
+- Done when: a 300-page PDF opens and scrolls smoothly.
+
+**Phase 3: PWA**
+- Manifest (name, icons, standalone), offline service worker, PDF file handling for "Open with".
+- Deploy instructions for the user's server (nginx and Cloudflare tunnel; HTTPS is required).
+- Done when: it installs from Chrome/Edge, works offline, and opens PDFs via "Open with".
+
+**Phase 4: Tauri desktop**
+- Native open and save, file association for `.pdf` (so it can be set as the default PDF app), single instance (a second PDF opens in the running app).
+- GitHub Actions matrix builds Windows (.msi/.exe), macOS (.dmg) and Linux (.deb/.AppImage) installers.
+- Done when: installers build in CI and double-clicking a PDF opens it in the app on Windows.
+
+**Phase 5: Polish**
+- Final app name and icon, About/Licences screen (pdf.js Apache-2.0, pdf-lib MIT, fonts OFL), auto-update (optional), code-signing notes.
+
+**Phase 6+: More PDF tools (one at a time, user decides the order)**
+- Insert blank page, duplicate page, merge PDFs, split/extract pages, page numbers, watermark, form filling, compress and passwords (qpdf on the Rust side, Apache-2.0).
+
+---
+
+## 9. Status
+- [x] Reference single-file app complete and tested (`pdf-sign-stamp.html`).
+- [ ] Phase 1: Port
+- [ ] Phase 2: Viewer for large PDFs
+- [ ] Phase 3: PWA
+- [ ] Phase 4: Tauri desktop
+- [ ] Phase 5: Polish
+
+## 10. Open decisions (ask the user when you reach them)
+- Final app name (affects installers, window title, icons, bundle identifier).
+- Whether to add "Save As" (choose folder and name) next to Save in the PWA/desktop versions.
+- Whether to add a page thumbnail sidebar.
+- Whether to sign installers (Windows certificate, Apple developer account).
