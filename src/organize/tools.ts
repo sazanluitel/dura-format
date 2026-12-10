@@ -47,13 +47,6 @@ async function merge(): Promise<void> {
   revealTile(added[0]!);
 }
 
-async function extract(): Promise<void> {
-  if (!(await ensureDocument())) return;
-  setView('grid');
-  byId('pgSel').focus();
-  toast('Select the pages to keep, then choose Save');
-}
-
 async function rearrange(): Promise<void> {
   if (!(await ensureDocument())) return;
   setView('grid');
@@ -160,7 +153,6 @@ function initSplitDialog(): void {
 export function initTools(): void {
   byId('tMerge').onclick = () => void merge();
   byId('tSplit').onclick = () => void openSplit();
-  byId('tExtract').onclick = () => void extract();
   byId('tArrange').onclick = () => void rearrange();
   initSplitDialog();
 }

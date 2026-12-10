@@ -136,12 +136,8 @@ test('Split by ranges follows the current page order and checks the input', asyn
   ]);
 });
 
-test('Extract pages and Rearrange open the Multi page view', async ({ page }) => {
+test('Rearrange opens the Multi page view', async ({ page }) => {
   await openPdf(page, fixture('ten-pages.pdf'), 10);
-  await page.locator('#tExtract').click();
-  await expect(page.locator('#grid')).toBeVisible();
-  await expect(page.locator('#pgSel')).toBeFocused();
-  await page.locator('#vSingle').click();
   await page.locator('#tArrange').click();
   await expect(page.locator('#grid')).toBeVisible();
   await expect(page.locator('#toast')).toContainText('Drag pages');

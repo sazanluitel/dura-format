@@ -211,7 +211,6 @@ export function initToolbar(): void {
     else S.bold = !S.bold;
     ui();
   };
-  byId('bOpen').onclick = () => void openFromPicker();
   byId('bOpenEmpty').onclick = () => void openFromPicker();
   byId('bUndo').onclick = undo;
   byId('bRedo').onclick = redo;

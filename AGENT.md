@@ -38,6 +38,7 @@ The user is an engineer, works on Windows, and is in Nepal. Text input must supp
 ## 3. Current features (reference: `pdf-sign-stamp.html`)
 
 ### 3.1 Opening and layout
+- (Phase 3, user's decision) There is no Open button in the toolbar. A PDF is opened from the empty screen or by dropping it on the window; dropping a PDF while one is open replaces it.
 - Open a PDF with the button in the empty canvas, by dropping a PDF anywhere on the window, or with the folder icon at the far left of the toolbar (to open another PDF later).
 - All pages render one below another. Each page is labelled **"Page N of M"**.
 - Zoom from 50% to 300% (default 130%).
@@ -112,7 +113,7 @@ In Multi page view: `Ctrl+A` select all pages · `Esc` clear the selection (or c
 - **Save** downloads a **new file** named `<original name>-signed.pdf`. **The original PDF is never changed.** This is the user's explicit decision.
 - The export applies page order, deletions and rotations, then draws images, text and the ink layer.
 - Text is exported as a high-resolution image (4× scale) so any font and Nepali text look exactly as on screen. The ink layer is exported per page as one image at 3× scale with multiply blending.
-- **Print** (printer icon beside Save, added in Phase 3 at the user's request): builds the same PDF as Save and opens the browser's print dialog through its PDF viewer in an off-screen frame (vector quality). In Multi page view with pages selected it prints only those pages. If the browser refuses to print from the frame, the PDF opens in a new tab instead.
+- **Print** (a "Print" button beside Save, added in Phase 3 at the user's request): builds the same PDF as Save and opens the browser's print dialog through its PDF viewer in an off-screen frame (vector quality). In Multi page view with pages selected it prints only those pages. If the browser refuses to print from the frame, the PDF opens in a new tab instead.
 
 ### 3.12 Zoom and bottom bar (added in Phase 3)
 - A bottom bar (like MS Word): "Page N of M" on the left (in Multi page view: "12 pages · 3 selected"), the **Single page / Multi page** switch and the zoom controls on the right. Zoom is no longer in the top toolbar.
@@ -131,7 +132,6 @@ In Multi page view: `Ctrl+A` select all pages · `Esc` clear the selection (or c
 A **Tools** card in the sidebar, above Images. All tools use the same page core and Multi page view:
 - **Merge PDFs**: pick several PDFs. With nothing open they open as one document in the order picked; with a document open their pages are added at the end and selected. Undo removes them again. Dropping several PDFs on the window also opens them as one document.
 - **Split PDF**: a dialog with "Every N pages" or "Ranges" (`1-3, 4-10`, one file per range, in the current page order); shows how many files it will make. Each part is saved as `<name>-part-1.pdf`, … The browser may ask once to allow several downloads.
-- **Extract pages**: opens Multi page view with the Select box focused (then Save).
 - **Rearrange**: opens Multi page view.
 - With no PDF open, a tool asks for one first.
 

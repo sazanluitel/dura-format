@@ -22,8 +22,7 @@ export async function openApp(page: Page): Promise<void> {
 
 export async function openPdf(page: Page, file: string, expectedPages: number): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
-  const empty = page.locator('#bOpenEmpty');
-  await ((await empty.isVisible()) ? empty : page.locator('#bOpen')).click();
+  await page.locator('#bOpenEmpty').click();
   await (await chooser).setFiles(file);
   await expect(page.locator('.pg')).toHaveCount(expectedPages);
   await expect(page.locator('#toast')).toContainText(`Opened ${expectedPages} page`);
