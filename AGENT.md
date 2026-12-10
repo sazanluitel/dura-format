@@ -60,7 +60,7 @@ The user is an engineer, works on Windows, and is in Nepal. Text input must supp
 - **Right-click** on a page places the **last used image** again at that spot, without making it active. The last used image is the one most recently made active or placed; it is kept in memory only (not saved between visits). With no last used image, right-click opens the browser's normal menu.
 - **Esc**, clicking the active tile again, or choosing any toolbar tool releases it. Double-clicking a page has no special meaning any more.
 - Tiles can also be dragged and dropped onto a page.
-- If exactly one image is uploaded while a PDF is open, it becomes active automatically (after it has finished loading).
+- Uploading never makes an image active; the user clicks it first (user's decision in Phase 3).
 
 ### 3.4 Placed items (images and text)
 - Click to select. Selected items show thin blue corner handles, a round rotate handle above, and a small round delete button.

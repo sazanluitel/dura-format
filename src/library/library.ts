@@ -155,8 +155,6 @@ export function addFiles(files: FileList | File[]): void {
     void processAsset(id);
   }
   S.edit = last;
-  // A single upload while a PDF is open becomes active once it has loaded.
-  S.pendingPlace = imgs.length === 1 && hasDocument() ? last : null;
   renderLib();
 }
 
@@ -198,10 +196,8 @@ async function processAsset(id: string): Promise<void> {
   persist(a);
   renderLib();
   drawItems();
-  if (S.place === id || S.pendingPlace === id) {
-    S.pendingPlace = null;
-    setPlace(id);
-  }
+  // Refreshes the carried preview if this image is active (uploads are never made active by themselves).
+  if (S.place === id) setPlace(id, S.placeKeep);
 }
 
 /** Opens the image store, migrates the old localStorage library once, and loads saved images. */

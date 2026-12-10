@@ -90,7 +90,7 @@ test('places, resizes and rotates images, and the saved PDF matches the screen',
 test('rotating a page turns its image and pen stroke with it', async ({ page }) => {
   await openPdf(page, fixture('three-pages.pdf'), 3);
   await uploadImages(page, [fixture('red.png')]);
-  // A single upload while a PDF is open becomes active by itself.
+  await page.locator('.tile[title^=\"red\"]').click();
   await expect(page.locator('.tile.act')).toHaveCount(1);
   await clickPagePoint(page, 0, 120, 160);
   await page.keyboard.press('Escape');
@@ -173,6 +173,8 @@ test('a click on a page places the carried image once; right-click places the la
 }) => {
   await openPdf(page, fixture('three-pages.pdf'), 3);
   await uploadImages(page, [fixture('red.png'), fixture('blue-margin.png')]);
+  // Uploading does not make an image active; only clicking it does.
+  await expect(page.locator('.tile.act')).toHaveCount(0);
   await page.locator('.tile[title^="red"]').click();
   await expect(page.locator('.tile.act')).toHaveCount(1);
   await clickPagePoint(page, 0, 150, 150);

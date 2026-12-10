@@ -84,7 +84,6 @@ export interface AppState {
   cur: Stroke | null;
   sel: number | null;
   place: string | null;
-  pendingPlace: string | null;
   /** The carried image stays after placing (double-clicked in the library) instead of being placed once. */
   placeKeep: boolean;
   /** Last image carried or placed; right-click on a page places it again. Kept in memory only. */
@@ -117,7 +116,6 @@ export const S: AppState = {
   cur: null,
   sel: null,
   place: null,
-  pendingPlace: null,
   placeKeep: false,
   lastUsed: null,
   edit: null,

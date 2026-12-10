@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Multi page view shows numbered previews with what was placed on the page', async ({ page }) => {
   await uploadImages(page, [fixture('red.png')]);
-  // A single upload while a PDF is open is ready to place.
+  await page.locator('.tile[title^=\"red\"]').click();
   await expect(page.locator('.tile.act')).toHaveCount(1);
   await clickPagePoint(page, 0, 150, 200);
   await page.keyboard.press('Escape');
@@ -202,6 +202,7 @@ async function saveSelected(page: Page, fileName?: string): Promise<{ name: stri
 
 test('with pages selected, Save asks for a name and saves just those pages', async ({ page }) => {
   await uploadImages(page, [fixture('red.png')]);
+  await page.locator('.tile[title^=\"red\"]').click();
   await expect(page.locator('.tile.act')).toHaveCount(1);
   await clickPagePoint(page, 5, 100, 100);
   await page.keyboard.press('Escape');
