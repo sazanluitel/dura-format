@@ -33,6 +33,13 @@
             >
               <svg viewBox="0 0 24 24"><path d="M6 4v5a6 6 0 0 0 12 0V4M12 15v5" /></svg>Merge PDFs
             </button>
+            <button id="tImages" title="Make a PDF from images (JPG, PNG and more), one page per image">
+              <svg viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <circle cx="9" cy="10" r="1.6" />
+                <path d="M21 16l-5-5-8 9" /></svg
+              >Images to PDF
+            </button>
             <button id="tSplit" title="Save parts of this PDF as separate files">
               <svg viewBox="0 0 24 24"><path d="M12 4v5M12 9a6 6 0 0 0-6 6v5M12 9a6 6 0 0 1 6 6v5" /></svg
               >Split PDF
@@ -171,14 +178,31 @@
             <rect x="7" y="14" width="10" height="7" rx="1" /></svg
           >Print
         </button>
-        <button
-          id="bSave"
-          class="primary"
-          title="Save a signed copy as a new file. Your original PDF is not changed."
-        >
-          <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg
-          ><span id="bSaveLbl">Save</span>
-        </button>
+        <span class="split" id="saveGrp">
+          <button
+            id="bSave"
+            class="primary"
+            title="Save a signed copy as a new file. Your original PDF is not changed."
+          >
+            <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg
+            ><span id="bSaveLbl">Save</span>
+          </button>
+          <button
+            class="primary more"
+            id="bSaveMore"
+            title="Save as PDF, JPG or PNG"
+            aria-label="Save as"
+            aria-haspopup="menu"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5" /></svg>
+          </button>
+          <div class="menu" id="saveMenu" role="menu" hidden>
+            <button role="menuitem" data-f="pdf">Save as PDF</button>
+            <button role="menuitem" data-f="jpg">Save as JPG</button>
+            <button role="menuitem" data-f="png">Save as PNG</button>
+          </div>
+        </span>
       </div>
       <div id="pages">
         <div class="empty">

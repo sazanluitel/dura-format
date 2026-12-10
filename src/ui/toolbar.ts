@@ -13,6 +13,7 @@ import { updateViewUi, viewMode } from '../organize/view';
 import { selectedPages } from '../organize/grid';
 import { openSaveSelected } from '../organize/saveSelected';
 import { isPrinting, printPages } from '../export/printPdf';
+import { savePagesAsImages, type ImageFormat } from '../convert/pagesToImages';
 import { buildPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 
@@ -37,6 +38,7 @@ export function ui(): void {
   const txt = it?.kind === 'text' ? it : null;
   byId('cnt').textContent = '';
   byId<HTMLButtonElement>('bSave').disabled = !hasDocument() || saveBusy;
+  byId<HTMLButtonElement>('bSaveMore').disabled = !hasDocument() || saveBusy;
   byId<HTMLButtonElement>('bPrint').disabled = !hasDocument() || isPrinting();
   byId<HTMLButtonElement>('bClear').disabled = !n;
   byId<HTMLButtonElement>('bUndo').disabled = !history.canUndo;
@@ -138,6 +140,7 @@ export async function runSave(task: () => Promise<void>): Promise<void> {
   const b = byId<HTMLButtonElement>('bSave');
   saveBusy = true;
   b.disabled = true;
+  byId<HTMLButtonElement>('bSaveMore').disabled = true;
   byId('bSaveLbl').textContent = 'Saving…';
   try {
     await task();
@@ -147,6 +150,7 @@ export async function runSave(task: () => Promise<void>): Promise<void> {
   } finally {
     saveBusy = false;
     b.disabled = !hasDocument();
+    byId<HTMLButtonElement>('bSaveMore').disabled = !hasDocument();
     updateSaveButton();
   }
 }
@@ -161,6 +165,57 @@ function save(): void {
     const name = signedFileName(S.name);
     await platform().saveCopy(await buildPdf(), name);
     toast(`Saved a signed copy: ${name}`);
+  });
+}
+
+/** Pages that Save, Save as and Print act on: the selection in Multi page view, otherwise every page. */
+const targetPages = (): number[] => (pagesToSave() ? selectedPages() : [...S.pord]);
+
+function saveAsImages(format: ImageFormat): void {
+  if (S.editing) (document.activeElement as HTMLElement | null)?.blur();
+  const pages = targetPages();
+  void runSave(() => savePagesAsImages(pages, format));
+}
+
+/** The arrow beside Save opens a small menu: Save as PDF (same as Save), JPG or PNG. */
+function initSaveMenu(): void {
+  const menu = byId('saveMenu');
+  const more = byId<HTMLButtonElement>('bSaveMore');
+  const close = (focusButton = false) => {
+    if (menu.hidden) return;
+    menu.hidden = true;
+    more.setAttribute('aria-expanded', 'false');
+    if (focusButton) more.focus();
+  };
+  more.onclick = (e) => {
+    e.stopPropagation();
+    if (!menu.hidden) return close();
+    menu.hidden = false;
+    more.setAttribute('aria-expanded', 'true');
+    menu.querySelector<HTMLButtonElement>('button')?.focus();
+  };
+  menu.onclick = (e) => {
+    const f = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-f]')?.dataset.f;
+    if (!f) return;
+    close();
+    if (f === 'pdf') save();
+    else saveAsImages(f as ImageFormat);
+  };
+  menu.addEventListener('keydown', (e) => {
+    const items = [...menu.querySelectorAll<HTMLButtonElement>('button')];
+    const i = items.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close(true);
+    } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      const next = items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length];
+      next?.focus();
+    }
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (!byId('saveGrp').contains(e.target as Node)) close();
   });
 }
 
@@ -228,5 +283,6 @@ export function initToolbar(): void {
   byId('u-mm').onclick = () => setUnit('mm');
   byId('u-cm').onclick = () => setUnit('cm');
   byId('bSave').onclick = save;
-  byId('bPrint').onclick = () => void printPages(pagesToSave() ? selectedPages() : S.pord);
+  initSaveMenu();
+  byId('bPrint').onclick = () => void printPages(targetPages());
 }

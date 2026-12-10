@@ -1,4 +1,5 @@
 import type { OpenedFile, Platform } from './index';
+import { mimeFor } from '../convert/imageMath';
 
 const readFile = async (f: File): Promise<OpenedFile> => ({
   name: f.name,
@@ -6,11 +7,11 @@ const readFile = async (f: File): Promise<OpenedFile> => ({
 });
 
 /** Resolves the picked files in the order the browser lists them, or an empty list on cancel. */
-function pickPdfs(multiple: boolean): Promise<OpenedFile[]> {
+function pickFiles(accept: string, multiple: boolean): Promise<OpenedFile[]> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = 'application/pdf';
+    input.accept = accept;
     input.multiple = multiple;
     input.hidden = true;
     document.body.appendChild(input);
@@ -39,7 +40,7 @@ function pickPdfs(multiple: boolean): Promise<OpenedFile[]> {
 }
 
 function download(bytes: Uint8Array, name: string): void {
-  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: mimeFor(name) }));
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
@@ -94,8 +95,9 @@ async function printPdf(bytes: Uint8Array): Promise<void> {
 
 export function createWebPlatform(): Platform {
   return {
-    openPdf: async () => (await pickPdfs(false))[0] ?? null,
-    openPdfs: () => pickPdfs(true),
+    openPdf: async () => (await pickFiles('application/pdf', false))[0] ?? null,
+    openPdfs: () => pickFiles('application/pdf', true),
+    openImages: () => pickFiles('image/*', true),
     // PWA "Open with" file handling is added in Phase 3.
     onExternalOpen: () => {},
     saveCopy: async (bytes, name) => download(bytes, name),

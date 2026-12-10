@@ -1281,6 +1281,50 @@ main:not(.grid) .go {
   display: block;
   box-shadow: 0 0 0 1px var(--line);
 }
+/* Save with an arrow for "Save as" */
+.split {
+  position: relative;
+  display: inline-flex;
+}
+.split #bSave {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.split .more {
+  width: 28px;
+  padding: 0;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.25);
+}
+.split .more svg {
+  width: 16px;
+  height: 16px;
+}
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  min-width: 160px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.menu[hidden] {
+  display: none;
+}
+.menu button {
+  justify-content: flex-start;
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  font-size: 13px;
+}
 /* Tools card and Split dialog */
 .tools {
   display: flex;

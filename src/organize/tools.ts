@@ -5,6 +5,8 @@ import { platform, type OpenedFile } from '../platform';
 import { openDocuments } from '../viewer/viewer';
 import { openFromPicker } from '../ui/toolbar';
 import { buildParts } from '../export/exportPdf';
+import { imagesToPdf } from '../convert/imagesToPdf';
+import { pdfNameForImage } from '../convert/imageMath';
 import { setView } from './view';
 import { revealTile, setSelection } from './grid';
 import {
@@ -22,19 +24,10 @@ async function ensureDocument(): Promise<boolean> {
 }
 
 /**
- * Merge: with nothing open, the picked files open as one document in the order picked; with a document
- * open, their pages are added at the end and selected, so they can be dragged into place.
+ * Opens files as one document when nothing is open; otherwise adds their pages at the end and selects them,
+ * so they can be dragged into place. Either way the Multi page view shows the result.
  */
-async function merge(): Promise<void> {
-  let files: OpenedFile[];
-  try {
-    files = await platform().openPdfs();
-  } catch (err) {
-    console.error(err);
-    toast('Could not open these files');
-    return;
-  }
-  if (!files.length) return;
+async function openOrAppend(files: OpenedFile[]): Promise<void> {
   const appending = hasDocument();
   const before = new Set(S.pord);
   await openDocuments(files, { append: appending });
@@ -45,6 +38,36 @@ async function merge(): Promise<void> {
   if (!added.length) return;
   setSelection(added);
   revealTile(added[0]!);
+}
+
+async function pick(open: () => Promise<OpenedFile[]>): Promise<OpenedFile[]> {
+  try {
+    return await open();
+  } catch (err) {
+    console.error(err);
+    toast('Could not open these files');
+    return [];
+  }
+}
+
+async function merge(): Promise<void> {
+  const files = await pick(() => platform().openPdfs());
+  if (files.length) await openOrAppend(files);
+}
+
+/** Images to PDF: one page per image, then the same as Merge (sign, rearrange, save as usual). */
+async function imagesToPdfTool(): Promise<void> {
+  const images = await pick(() => platform().openImages());
+  if (!images.length) return;
+  toast(images.length === 1 ? 'Making a PDF…' : `Making a PDF of ${images.length} images…`);
+  let bytes: Uint8Array;
+  try {
+    bytes = await imagesToPdf(images);
+  } catch (err) {
+    toast(err instanceof Error ? err.message : 'Could not make a PDF of these images');
+    return;
+  }
+  await openOrAppend([{ name: pdfNameForImage(images[0]!.name), bytes }]);
 }
 
 async function rearrange(): Promise<void> {
@@ -152,6 +175,7 @@ function initSplitDialog(): void {
 
 export function initTools(): void {
   byId('tMerge').onclick = () => void merge();
+  byId('tImages').onclick = () => void imagesToPdfTool();
   byId('tSplit').onclick = () => void openSplit();
   byId('tArrange').onclick = () => void rearrange();
   initSplitDialog();

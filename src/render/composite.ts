@@ -104,13 +104,17 @@ function drawInk(ctx: CanvasRenderingContext2D, p: number, k: number): void {
 
 /**
  * Renders page p as it will be saved (page, placed images and text, drawings) at `scale` CSS pixels per
- * point, sharp for the screen's pixel ratio.
+ * point, sharp for the screen's pixel ratio (or `pixelRatio`, e.g. 1 when saving at an exact size).
  */
-export function renderComposite(p: number, scale: number): CompositeJob {
+export function renderComposite(
+  p: number,
+  scale: number,
+  pixelRatio = window.devicePixelRatio || 1,
+): CompositeJob {
   const page = proxyOf(p);
   if (!page) throw new Error(`Page ${p + 1} is not part of the open document`);
   if (!(scale > 0) || !Number.isFinite(scale)) throw new RangeError(`Invalid preview scale ${scale}`);
-  const dpr = window.devicePixelRatio || 1;
+  const dpr = pixelRatio;
   const rotation = (page.rotate + (S.prot[p] ?? 0)) % 360;
   const vp = page.getViewport({ scale, rotation });
   const canvas = document.createElement('canvas');

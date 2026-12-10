@@ -114,6 +114,7 @@ In Multi page view: `Ctrl+A` select all pages · `Esc` clear the selection (or c
 - The export applies page order, deletions and rotations, then draws images, text and the ink layer.
 - Text is exported as a high-resolution image (4× scale) so any font and Nepali text look exactly as on screen. The ink layer is exported per page as one image at 3× scale with multiply blending.
 - **Print** (a "Print" button beside Save, added in Phase 3 at the user's request): builds the same PDF as Save and opens the browser's print dialog through its PDF viewer in an off-screen frame (vector quality). In Multi page view with pages selected it prints only those pages. If the browser refuses to print from the frame, the PDF opens in a new tab instead.
+- **Save as** (chevron beside Save): Save as PDF, Save as JPG, Save as PNG. JPG/PNG save one image per page at 200 dpi (capped at 10000 px per side and 40 megapixels), named `<name>-page-N.jpg`, including everything placed or drawn. In Multi page view with pages selected only those pages are saved. The browser may ask once to allow several downloads. Useful for scanned PDFs, which cannot be turned into Word or Excel.
 
 ### 3.12 Zoom and bottom bar (added in Phase 3)
 - A bottom bar (like MS Word): "Page N of M" on the left (in Multi page view: "12 pages · 3 selected"), the **Single page / Multi page** switch and the zoom controls on the right. Zoom is no longer in the top toolbar.
@@ -131,6 +132,7 @@ In Multi page view: `Ctrl+A` select all pages · `Esc` clear the selection (or c
 ### 3.14 Tools (added in Phase 3)
 A **Tools** card in the sidebar, above Images. All tools use the same page core and Multi page view:
 - **Merge PDFs**: pick several PDFs. With nothing open they open as one document in the order picked; with a document open their pages are added at the end and selected. Undo removes them again. Dropping several PDFs on the window also opens them as one document.
+- **Images to PDF**: pick images in any format the browser can read (JPG, PNG, WEBP, GIF, BMP, AVIF; not HEIC in Chrome/Edge). Each image becomes one page at its own size, large images fitted to A4 in their own orientation; phone photo rotation (EXIF) is respected. JPG and PNG are embedded as they are, other formats are converted to PNG. With nothing open they open as a new document (`<first image name>.pdf`); with a document open the pages are added at the end and selected.
 - **Split PDF**: a dialog with "Every N pages" or "Ranges" (`1-3, 4-10`, one file per range, in the current page order); shows how many files it will make. Each part is saved as `<name>-part-1.pdf`, … The browser may ask once to allow several downloads.
 - **Rearrange**: opens Multi page view.
 - With no PDF open, a tool asks for one first.
@@ -246,8 +248,9 @@ Only `platform/` may differ between web and desktop. Everything else calls this:
 interface Platform {
   openPdf(): Promise<OpenedFile | null>;            // file picker
   openPdfs(): Promise<OpenedFile[]>;                 // file picker allowing several PDFs (Merge); [] on cancel
+  openImages(): Promise<OpenedFile[]>;               // file picker for images (Images to PDF); [] on cancel
   onExternalOpen(cb: (f: OpenedFile) => void): void; // PDF opened by the OS ("Open with", double-click)
-  saveCopy(bytes: Uint8Array, suggestedName: string): Promise<void>; // Save: always a new file
+  saveCopy(bytes: Uint8Array, suggestedName: string): Promise<void>; // Save: always a new file; file type follows the extension (.pdf/.jpg/.png)
   saveAs?(bytes: Uint8Array, suggestedName: string): Promise<void>;  // only if the user asks for it
   printPdf(bytes: Uint8Array): Promise<void>;        // system print dialog for a PDF
 }
@@ -296,7 +299,7 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 - [x] Phase 2: Viewer for large PDFs (done 2026-12-10, together with Phase 1 at the user's request). Placeholders for every page, canvases only near the viewport, zoom keeps the page at the top in place. 300-page PDF: first page in about 0.6 s on the production build, 60 fps scrolling with GPU. No thumbnail sidebar (user's decision).
 
 **How to run:** `npm install`, then `npm run dev` (http://localhost:5173). Tests: `npm test` (unit), `npx playwright install chromium` once, then `npm run test:e2e`. Other scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run fixtures`.
-- [x] Phase 3: Web features (done 2026-12-10). Ctrl+scroll zoom with a typeable zoom box in a bottom bar; Multi page view with previews, selection, drag to rearrange, rotate/delete selected; Save selected pages; Tools card with Merge, Split, Extract and Rearrange. Pages can come from several files (`src/document/sources.ts`). 87 unit tests and 29 e2e tests pass.
+- [x] Phase 3: Web features (done 2026-12-10). Ctrl+scroll zoom with a typeable zoom box in a bottom bar; Multi page view with previews, selection, drag to rearrange, rotate/delete selected; Save selected pages; Tools card with Merge, Images to PDF, Split and Rearrange; Save as PDF/JPG/PNG. Pages can come from several files (`src/document/sources.ts`). 100 unit tests and 40 e2e tests pass.
 - [ ] Phase 4: PWA + Tauri desktop
 - [ ] Phase 5: Polish
 
