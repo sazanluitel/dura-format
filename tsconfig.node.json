@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client", "node"]
+  },
+  "include": [
+    "tests/e2e",
+    "tests/fixtures/*.d.mts",
+    "scripts/*.d.mts",
+    "vite.config.ts",
+    "playwright.config.ts"
+  ]
+}

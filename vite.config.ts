@@ -13,6 +13,10 @@ export default defineConfig({
       },
     },
   ],
+  // Pre-bundle up front; otherwise the dev server reloads the page the first time a PDF is opened or saved.
+  optimizeDeps: {
+    include: ['pdfjs-dist', 'pdf-lib'],
+  },
   build: {
     target: 'es2022',
     sourcemap: true,
