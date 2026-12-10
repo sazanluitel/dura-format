@@ -1226,6 +1226,10 @@ main:not(.grid) .go {
     0 1px 3px rgba(0, 0, 0, 0.12),
     0 0 0 3px var(--acc);
 }
+/* The system move cursor (four arrows): selected pages can be dragged. */
+.gtile.sel {
+  cursor: move;
+}
 .gtile.sel .tn {
   background: var(--acc);
   color: #fff;
@@ -1238,7 +1242,7 @@ main:not(.grid) .go {
 }
 #grid.dragging,
 #grid.dragging * {
-  cursor: grabbing;
+  cursor: move;
 }
 .tmark {
   position: absolute;
