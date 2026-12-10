@@ -116,6 +116,7 @@ test('dragging page 5 to the front saves it first; undo and redo restore the ord
   await page.keyboard.press('Control+y');
   await expect.poll(() => tileOrder(page)).toEqual([5, 1, 2, 3, 4, 6, 7, 8, 9, 10]);
 
+  await page.keyboard.press('Escape'); // clear the selection so Save saves every page
   const res = await inspect(page, await save(page), {});
   expect(savedOrder(res.pages)).toEqual([5, 1, 2, 3, 4, 6, 7, 8, 9, 10]);
   expect(Math.round(res.pages[0]!.w)).toBe(widthOf(5));
@@ -141,6 +142,7 @@ test('selected pages can be rotated and deleted in one undo step each', async ({
 
   await page.locator('#bUndo').click();
   await expect(page.locator('#grid .gtile')).toHaveCount(10);
+  await page.keyboard.press('Escape'); // clear the selection so Save saves every page
   let res = await inspect(page, await save(page), {});
   expect(res.pages[1]!.rotate).toBe(90);
   expect(res.pages[3]!.rotate).toBe(90);
@@ -151,6 +153,7 @@ test('selected pages can be rotated and deleted in one undo step each', async ({
   await expect(page.locator('#gDel')).toBeDisabled();
   await page.keyboard.press('Delete');
   await expect(page.locator('#grid .gtile')).toHaveCount(10);
+  await page.keyboard.press('Escape'); // clear the selection so Save saves every page
   res = await inspect(page, await save(page), {});
   expect(res.pages.every((p) => p.rotate === 0)).toBe(true);
 });
@@ -185,27 +188,44 @@ test('zoom changes the preview size in Multi page view', async ({ page }) => {
   await expect(page.locator('#zVal')).toHaveValue('130%');
 });
 
-async function saveSelected(page: Page): Promise<{ name: string; bytes: Buffer }> {
+/** Clicks Save with pages selected, optionally types a file name, and confirms the dialog. */
+async function saveSelected(page: Page, fileName?: string): Promise<{ name: string; bytes: Buffer }> {
+  await page.locator('#bSave').click();
+  await expect(page.locator('#saveSelDlg')).toBeVisible();
+  if (fileName !== undefined) await page.locator('#ssName').fill(fileName);
   const download = page.waitForEvent('download');
-  await page.locator('#gSave').click();
+  await page.locator('#ssName').press('Enter');
   const d = await download;
+  await expect(page.locator('#saveSelDlg')).toBeHidden();
   return { name: d.suggestedFilename(), bytes: readFileSync(await d.path()) };
 }
 
-test('selected pages 4, 6 and 9 are saved as a new PDF with just those pages', async ({ page }) => {
+test('with pages selected, Save asks for a name and saves just those pages', async ({ page }) => {
   await uploadImages(page, [fixture('red.png')]);
   await expect(page.locator('.tile.act')).toHaveCount(1);
   await clickPagePoint(page, 5, 100, 100);
   await page.keyboard.press('Escape');
 
   await openGrid(page);
-  await expect(page.locator('#gSave')).toBeDisabled();
+  await expect(page.locator('#bSaveLbl')).toHaveText('Save');
   await page.locator('#pgSel').fill('4, 6, 9');
   await page.locator('#pgSel').press('Enter');
-  const { name, bytes } = await saveSelected(page);
-  expect(name).toBe('ten-pages-pages-4-6-9.pdf');
-  await expect(page.locator('#toast')).toContainText('Saved 3 pages as ten-pages-pages-4-6-9.pdf');
+  await expect(page.locator('#bSaveLbl')).toHaveText('Save 3 pages');
 
+  await page.locator('#bSave').click();
+  await expect(page.locator('#ssPages')).toHaveText('Pages 4, 6, 9 (3 of 10).');
+  await expect(page.locator('#ssName')).toHaveValue('ten-pages-pages-4-6-9');
+  await expect(page.locator('#ssInfo')).toHaveText('Saves as ten-pages-pages-4-6-9.pdf');
+  // A name Windows cannot use is refused before saving.
+  await page.locator('#ssName').fill('contract: final');
+  await expect(page.locator('#ssInfo')).toContainText('cannot contain');
+  await expect(page.locator('#ssGo')).toBeDisabled();
+  await page.locator('#ssCancel').click();
+  await expect(page.locator('#saveSelDlg')).toBeHidden();
+
+  const { name, bytes } = await saveSelected(page, 'Contract pages');
+  expect(name).toBe('Contract pages.pdf');
+  await expect(page.locator('#toast')).toContainText('Saved 3 pages as Contract pages.pdf');
   const res = await inspect(page, bytes, { scale: 1, samples: [{ page: 1, x: 100, y: 100 }] });
   expect(savedOrder(res.pages)).toEqual([4, 6, 9]);
   expect(isRed(res.samples[0]!.mean)).toBe(true);
@@ -224,4 +244,13 @@ test('selected pages are saved in their current order, with a general name for m
   expect(name).toBe('ten-pages-selected-pages.pdf');
   const res = await inspect(page, bytes, {});
   expect(savedOrder(res.pages)).toEqual([9, 1, 2, 3, 4, 5]);
+});
+
+test('with no pages selected, or in Single page view, Save saves the whole document', async ({ page }) => {
+  await openGrid(page);
+  expect((await inspect(page, await save(page), {})).pages).toHaveLength(10);
+  await tile(page, 2).click();
+  await page.locator('#vSingle').click();
+  await expect(page.locator('#bSaveLbl')).toHaveText('Save');
+  expect((await inspect(page, await save(page), {})).pages).toHaveLength(10);
 });

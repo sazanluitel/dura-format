@@ -146,13 +146,6 @@
           <button class="ib danger" id="gDel" title="Delete selected pages (Del)">
             <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
           </button>
-          <span class="vsep"></span>
-          <button
-            id="gSave"
-            title="Save only the selected pages as a new PDF. Your original PDF is not changed."
-          >
-            <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Save selected
-          </button>
         </span>
         <span class="sp"></span>
         <span class="grp eo" id="selAct" hidden>
@@ -189,7 +182,8 @@
           class="primary"
           title="Save a signed copy as a new file. Your original PDF is not changed."
         >
-          <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Save
+          <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg
+          ><span id="bSaveLbl">Save</span>
         </button>
       </div>
       <div id="pages">
@@ -284,6 +278,25 @@
         <div class="acts">
           <button type="button" id="splitCancel">Cancel</button>
           <button type="submit" class="primary" id="splitGo">Split</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="saveSelDlg" class="dlg" aria-labelledby="ssTitle">
+      <form id="ssForm">
+        <h2 id="ssTitle">Save selected pages</h2>
+        <p class="hint">
+          <span id="ssPages"></span> They are saved as a new PDF, in their current order. Your original PDF is
+          not changed.
+        </p>
+        <label class="fld fname" title="File name"
+          ><input id="ssName" type="text" aria-label="File name" autocomplete="off" spellcheck="false" /><em
+            >.pdf</em
+          ></label
+        >
+        <p id="ssInfo" class="info" aria-live="polite"></p>
+        <div class="acts">
+          <button type="button" id="ssCancel">Cancel</button>
+          <button type="submit" class="primary" id="ssGo">Save</button>
         </div>
       </form>
     </dialog>

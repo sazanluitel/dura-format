@@ -11,6 +11,7 @@ import { initViewer, openDocument } from './viewer/viewer';
 import { initStatusBar } from './ui/statusbar';
 import { initViews } from './organize/view';
 import { initTools } from './organize/tools';
+import { initSaveSelected } from './organize/saveSelected';
 
 const platform = createWebPlatform();
 setPlatform(platform);
@@ -25,6 +26,7 @@ initViewer();
 initStatusBar();
 initViews();
 initTools();
+initSaveSelected();
 renderLib();
 void initLibrary();
 // Text boxes are measured on screen, so measure again once web fonts have loaded.

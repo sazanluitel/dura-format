@@ -120,15 +120,15 @@ In Multi page view: `Ctrl+A` select all pages · `Esc` clear the selection (or c
 - A grid of small page previews with page numbers. Previews show everything the user placed or drew. Only previews near the viewport are drawn, so it works for long documents.
 - Select pages by click, Ctrl+click, Shift+click, Ctrl+A, arrow keys, or by typing numbers into the **Select** box (`4, 6, 9` or `1-3, 7`); the box also shows the current selection.
 - **Drag to rearrange** (pointer events, blue insertion line, auto-scroll near the edges). Dragging a selected page moves the whole selection, in order.
-- The top toolbar shows page actions instead of the editing tools: **Rotate** and **Delete** the selected pages (one undo step each; at least one page always stays) and **Save selected**.
-- **Save selected** writes only the selected pages, in their current order, to a new file named `<name>-pages-4-6-9.pdf` (up to five numbers) or `<name>-selected-pages.pdf`. No printing (user's decision).
+- The top toolbar shows page actions instead of the editing tools: **Rotate** and **Delete** the selected pages (one undo step each; at least one page always stays).
+- There is one **Save** button (user's decision). In Multi page view with pages selected it reads "Save 3 pages" and opens a dialog that shows the page numbers and an editable file name (suggested: `<name>-pages-4-6-9` for up to five pages, else `<name>-selected-pages`; `.pdf` is added). Names Windows cannot use are refused. Only the selected pages are saved, in their current order. With no selection (Esc clears it), or in Single page view, Save saves the whole document as before. No printing (user's decision).
 - Double-click a preview (or Enter) to open that page in Single page view. In this view the zoom box sets the preview size (10–60%).
 
 ### 3.14 Tools (added in Phase 3)
 A **Tools** card in the sidebar, above Images. All tools use the same page core and Multi page view:
 - **Merge PDFs**: pick several PDFs. With nothing open they open as one document in the order picked; with a document open their pages are added at the end and selected. Undo removes them again. Dropping several PDFs on the window also opens them as one document.
 - **Split PDF**: a dialog with "Every N pages" or "Ranges" (`1-3, 4-10`, one file per range, in the current page order); shows how many files it will make. Each part is saved as `<name>-part-1.pdf`, … The browser may ask once to allow several downloads.
-- **Extract pages**: opens Multi page view with the Select box focused (then Save selected).
+- **Extract pages**: opens Multi page view with the Select box focused (then Save).
 - **Rearrange**: opens Multi page view.
 - With no PDF open, a tool asks for one first.
 
@@ -177,7 +177,7 @@ A **Tools** card in the sidebar, above Images. All tools use the same page core 
 - Encrypted PDFs are opened with `ignoreEncryption`; forms are not specially handled.
 - The ink layer is exported without multiply blending (same as the reference file), even though 3.6 and 3.11 say multiply. pdf-lib supports `blendMode: Multiply` on `drawImage` if the user wants it.
 - Text and drawings are flattened into images on export (by design, for exact Nepali rendering).
-- Merged files: only their pages are copied; their bookmarks, form fields and metadata are not. The first opened file stays the base of Save and Save selected, so its metadata and forms are kept. Split parts are new files built from copied pages, so they carry no metadata, bookmarks or forms (each source file is read once for all parts, so splitting a large file is fast).
+- Merged files: only their pages are copied; their bookmarks, form fields and metadata are not. The first opened file stays the base when saving all or selected pages, so its metadata and forms are kept. Split parts are new files built from copied pages, so they carry no metadata, bookmarks or forms (each source file is read once for all parts, so splitting a large file is fast).
 
 ---
 

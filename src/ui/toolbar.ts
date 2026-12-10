@@ -2,14 +2,16 @@ import { hasDocument } from '../document/sources';
 import { COLORS, S, isDrawTool, selectedItem, type FontKey, type TextItem, type Tool } from '../state';
 import { clamp } from '../geometry';
 import { commit, history, redo, undo } from '../actions';
-import { ICONS, byId, toast } from './dom';
+import { byId, toast } from './dom';
 import { updateCursor } from '../annotate/cursors';
 import { paintAll } from '../annotate/ink';
 import { clearAll, copySelectedToAllPages, deleteItem, drawItems } from '../items/items';
 import { setPlace } from '../library/carry';
 import { renderLib } from '../library/library';
 import { openDocument } from '../viewer/viewer';
-import { updateViewUi } from '../organize/view';
+import { updateViewUi, viewMode } from '../organize/view';
+import { selectedPages } from '../organize/grid';
+import { openSaveSelected } from '../organize/saveSelected';
 import { buildPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 
@@ -33,7 +35,7 @@ export function ui(): void {
   const it = selectedItem();
   const txt = it?.kind === 'text' ? it : null;
   byId('cnt').textContent = '';
-  byId<HTMLButtonElement>('bSave').disabled = !hasDocument();
+  byId<HTMLButtonElement>('bSave').disabled = !hasDocument() || saveBusy;
   byId<HTMLButtonElement>('bClear').disabled = !n;
   byId<HTMLButtonElement>('bUndo').disabled = !history.canUndo;
   byId<HTMLButtonElement>('bRedo').disabled = !history.canRedo;
@@ -110,22 +112,51 @@ export async function openFromPicker(): Promise<void> {
   }
 }
 
-async function save(): Promise<void> {
+let saveBusy = false;
+
+/** In Multi page view with pages selected, Save saves just those pages; the label says so. */
+const pagesToSave = (): number => (viewMode() === 'grid' ? selectedPages().length : 0);
+
+export function updateSaveButton(): void {
+  if (saveBusy) return;
   const b = byId<HTMLButtonElement>('bSave');
-  if (S.editing) (document.activeElement as HTMLElement | null)?.blur();
+  const n = pagesToSave();
+  byId('bSaveLbl').textContent = n ? `Save ${n} page${n === 1 ? '' : 's'}` : 'Save';
+  b.title = n
+    ? `Save the ${n === 1 ? 'selected page' : `${n} selected pages`} as a new PDF. Your original PDF is not changed.`
+    : 'Save a signed copy as a new file. Your original PDF is not changed.';
+}
+
+/** Runs a save with the Save button showing progress; one at a time. */
+export async function runSave(task: () => Promise<void>): Promise<void> {
+  if (saveBusy) return;
+  const b = byId<HTMLButtonElement>('bSave');
+  saveBusy = true;
   b.disabled = true;
-  b.textContent = 'Saving…';
+  byId('bSaveLbl').textContent = 'Saving…';
   try {
-    const out = await buildPdf();
-    const name = signedFileName(S.name);
-    await platform().saveCopy(out, name);
-    toast(`Saved a signed copy: ${name}`);
+    await task();
   } catch (e) {
     console.error(e);
     toast(`Could not save: ${e instanceof Error ? e.message : String(e)}`);
+  } finally {
+    saveBusy = false;
+    b.disabled = !hasDocument();
+    updateSaveButton();
   }
-  b.disabled = false;
-  b.innerHTML = `${ICONS.dl}Save`;
+}
+
+function save(): void {
+  if (S.editing) (document.activeElement as HTMLElement | null)?.blur();
+  if (pagesToSave()) {
+    openSaveSelected();
+    return;
+  }
+  void runSave(async () => {
+    const name = signedFileName(S.name);
+    await platform().saveCopy(await buildPdf(), name);
+    toast(`Saved a signed copy: ${name}`);
+  });
 }
 
 export function initToolbar(): void {
@@ -192,5 +223,5 @@ export function initToolbar(): void {
   };
   byId('u-mm').onclick = () => setUnit('mm');
   byId('u-cm').onclick = () => setUnit('cm');
-  byId('bSave').onclick = () => void save();
+  byId('bSave').onclick = save;
 }

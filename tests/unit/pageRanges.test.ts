@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cleanFileName,
   formatPageRanges,
   movePages,
   parsePageRangeList,
@@ -152,5 +153,42 @@ describe('file names', () => {
   it('names split parts', () => {
     expect(partFileName('report.pdf', 2)).toBe('report-part-2.pdf');
     expect(partFileName('.pdf', 1)).toBe('document-part-1.pdf');
+  });
+});
+
+describe('cleanFileName', () => {
+  const ok = (s: string) => {
+    const r = cleanFileName(s);
+    if (!r.ok) throw new Error(r.error);
+    return r.value;
+  };
+  const err = (s: string) => {
+    const r = cleanFileName(s);
+    return r.ok ? null : r.error;
+  };
+
+  it('adds .pdf once and keeps spaces and non-English letters', () => {
+    expect(ok('My extract')).toBe('My extract.pdf');
+    expect(ok('report.PDF')).toBe('report.pdf');
+    expect(ok('a.pdf.pdf')).toBe('a.pdf');
+    expect(ok('  नेपाली फाइल  ')).toBe('नेपाली फाइल.pdf');
+    expect(ok('v1.2 final')).toBe('v1.2 final.pdf');
+  });
+
+  it('drops trailing dots and spaces and invisible characters', () => {
+    expect(ok('draft. . ')).toBe('draft.pdf');
+    expect(ok('a\u0007b')).toBe('ab.pdf');
+  });
+
+  it('refuses empty, reserved, too long and forbidden names', () => {
+    expect(err('')).toMatch(/Type a file name/);
+    expect(err('  .pdf ')).toMatch(/Type a file name/);
+    expect(err('...')).toMatch(/Type a file name/);
+    expect(err('con')).toMatch(/cannot be used/);
+    expect(err('LPT1.pdf')).toMatch(/cannot be used/);
+    expect(err('x'.repeat(201))).toMatch(/at most 200/);
+    for (const bad of ['a/b', 'a\\b', 'a:b', 'what?', 'a*', '<a>', 'a|b', 'say "hi"']) {
+      expect(err(bad)).toMatch(/cannot contain/);
+    }
   });
 });

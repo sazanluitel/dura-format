@@ -51,7 +51,7 @@ async function extract(): Promise<void> {
   if (!(await ensureDocument())) return;
   setView('grid');
   byId('pgSel').focus();
-  toast('Select the pages to keep, then choose Save selected');
+  toast('Select the pages to keep, then choose Save');
 }
 
 async function rearrange(): Promise<void> {

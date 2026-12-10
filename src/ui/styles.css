@@ -1338,6 +1338,23 @@ main:not(.grid) .go {
   border-radius: 6px;
   color: var(--ink);
 }
+/* File name with a fixed .pdf ending */
+.fname {
+  height: 36px;
+  font-size: 13.5px;
+}
+.fname input {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  color: var(--ink);
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.fname input:focus {
+  outline: none;
+}
 #splitN {
   width: 64px;
 }

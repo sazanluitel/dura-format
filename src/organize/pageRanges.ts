@@ -101,3 +101,28 @@ export function selectedFileName(name: string, pageNumbers: readonly number[]): 
 
 /** "report.pdf", part 1 -> "report-part-1.pdf". */
 export const partFileName = (name: string, part: number): string => `${baseName(name)}-part-${part}.pdf`;
+
+const RESERVED_NAMES = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
+const MAX_NAME = 200;
+
+/**
+ * Checks a file name typed by the user and returns it with ".pdf". Rejects characters and names that
+ * Windows does not allow, so the same name works for the desktop build too. A typed ".pdf" is not doubled.
+ */
+export function cleanFileName(input: string): ParseResult<string> {
+  // Invisible control characters (e.g. from a paste) are dropped rather than reported.
+  // eslint-disable-next-line no-control-regex -- matching control characters is the point here
+  const typed = input.replace(/[\u0000-\u001f\u007f]/g, '');
+  if (/[<>:"/\\|?*]/.test(typed)) {
+    return { ok: false, error: 'A file name cannot contain < > : " / \\ | ? *' };
+  }
+  // Windows drops trailing dots and spaces, so they are removed here to keep the name predictable.
+  const base = typed
+    .trim()
+    .replace(/(\.pdf)+$/i, '')
+    .replace(/[. ]+$/, '');
+  if (!base) return { ok: false, error: 'Type a file name' };
+  if (RESERVED_NAMES.test(base)) return { ok: false, error: `"${base}" cannot be used as a file name` };
+  if (base.length > MAX_NAME) return { ok: false, error: `Use at most ${MAX_NAME} characters` };
+  return { ok: true, value: `${base}.pdf` };
+}
