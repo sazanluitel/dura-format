@@ -1,5 +1,5 @@
 import { S, type Point } from '../state';
-import { commit, history, undo } from '../actions';
+import { commit, history } from '../actions';
 import { byId, hasDragType, toast } from '../ui/dom';
 import { setTool, ui } from '../ui/toolbar';
 import { addItem, drawItems } from '../items/items';
@@ -325,20 +325,22 @@ function bindPage(w: HTMLElement, pi: number): void {
     setTool('select');
     addItem(t, pi, ...toPage(e));
   };
+  // Right-click places the last used image again; with none, the browser's menu opens as usual.
+  w.oncontextmenu = (e) => {
+    if ((e.target as HTMLElement).closest('.it,.ptools')) return;
+    const id = S.lastUsed;
+    if (!id || !S.a[id]?.out || S.tool !== 'select') return;
+    e.preventDefault();
+    addItem(id, pi, ...toPage(e));
+  };
   w.onclick = (e) => {
     if ((e.target as HTMLElement).closest('.it,.ptools')) return;
     if (S.place) {
-      // Single click stamps the image; a double-click releases it without leaving an extra copy.
-      if (e.detail >= 2) {
-        if (S.lastPlace && Date.now() - S.lastPlace < 600) {
-          S.lastPlace = 0;
-          undo();
-        }
-        setPlace(null);
-        return;
-      }
-      addItem(S.place, pi, ...toPage(e));
-      S.lastPlace = Date.now();
+      const id = S.place;
+      // Released first, so the page shows the placed copy (not the carried preview) once it is added.
+      if (!S.placeKeep) setPlace(null);
+      addItem(id, pi, ...toPage(e));
+      S.lastUsed = id;
     } else if (S.tool === 'text') {
       addText(pi, ...toPage(e));
     } else if (S.sel) {

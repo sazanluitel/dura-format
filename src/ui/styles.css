@@ -977,6 +977,13 @@ main {
   border-color: var(--acc);
   box-shadow: 0 0 0 2px var(--acc);
 }
+/* Kept active (double-click): a second ring, so it reads differently from a one-time placement. */
+.tile.act.keep {
+  box-shadow:
+    0 0 0 2px var(--acc),
+    0 0 0 4px #fff,
+    0 0 0 6px var(--acc);
+}
 .tile .del {
   display: none;
   position: absolute;

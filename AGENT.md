@@ -55,9 +55,10 @@ The user is an engineer, works on Windows, and is in Nepal. Text input must supp
 
 ### 3.3 Placing images ("carry it on the cursor")
 - **Click a tile** to make it **active** (blue ring). The tile is then carried on the cursor: a translucent preview of the image at its real size follows the mouse **only while the mouse is over a page**. The normal cursor is hidden over pages while carrying.
-- **Single click** on a page places a copy. The image stays active, so the user can keep stamping on any page.
-- **Double-click** on a page releases the image. The first click of a double-click must not leave a copy (currently implemented by undoing the placement made within the last 600 ms).
-- **Esc**, clicking the active tile again, or choosing any toolbar tool also releases it.
+- **Single click** on a page places a copy **once** and releases the image (changed in Phase 3 at the user's request, like Word's Format Painter).
+- **Double-click a tile** to keep it active (double blue ring): every click on a page places a copy until it is released.
+- **Right-click** on a page places the **last used image** again at that spot, without making it active. The last used image is the one most recently made active or placed; it is kept in memory only (not saved between visits). With no last used image, right-click opens the browser's normal menu.
+- **Esc**, clicking the active tile again, or choosing any toolbar tool releases it. Double-clicking a page has no special meaning any more.
 - Tiles can also be dragged and dropped onto a page.
 - If exactly one image is uploaded while a PDF is open, it becomes active automatically (after it has finished loading).
 

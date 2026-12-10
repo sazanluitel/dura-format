@@ -27,8 +27,9 @@ test('places, resizes and rotates images, and the saved PDF matches the screen',
   await page.keyboard.press('Escape');
   await expect(page.locator('.tile.act')).toHaveCount(0);
 
-  await page.locator('.tile[title^="red"]').click();
-  await expect(page.locator('.tile.act')).toHaveCount(1);
+  // Double-click keeps the image active for several placements.
+  await page.locator('.tile[title^="red"]').dblclick();
+  await expect(page.locator('.tile.act.keep')).toHaveCount(1);
   await clickPagePoint(page, 0, 150, 200);
   await clickPagePoint(page, 1, 200, 300);
   await page.keyboard.press('Escape');
@@ -167,13 +168,51 @@ test('Nepali text appears in the saved PDF', async ({ page }) => {
   expect(res.regions[1]).toBe(0);
 });
 
-test('double-click while carrying releases the image without leaving a copy', async ({ page }) => {
+test('a click on a page places the carried image once; right-click places the last used again', async ({
+  page,
+}) => {
   await openPdf(page, fixture('three-pages.pdf'), 3);
-  await uploadImages(page, [fixture('red.png')]);
+  await uploadImages(page, [fixture('red.png'), fixture('blue-margin.png')]);
+  await page.locator('.tile[title^="red"]').click();
   await expect(page.locator('.tile.act')).toHaveCount(1);
-  const z = await zoomOf(page);
-  await page.locator('.pg[data-i="0"]').dblclick({ position: { x: 200 * z, y: 200 * z } });
+  await clickPagePoint(page, 0, 150, 150);
+  await expect(page.locator('.it')).toHaveCount(1);
   await expect(page.locator('.tile.act')).toHaveCount(0);
   await expect(page.locator('#pages.placing')).toHaveCount(0);
-  await expect(page.locator('.it')).toHaveCount(0);
+
+  // A second left click does not place again.
+  await clickPagePoint(page, 0, 300, 400);
+  await expect(page.locator('.it')).toHaveCount(1);
+
+  const z = await zoomOf(page);
+  await page.locator('.pg[data-i="1"]').click({ button: 'right', position: { x: 200 * z, y: 300 * z } });
+  await expect(page.locator('.pg[data-i="1"] .it img')).toHaveCount(1);
+  await expect(page.locator('.tile.act')).toHaveCount(0);
+
+  // Choosing another image makes it the last used one.
+  await page.locator('.tile[title^="blue-margin"]').click();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.tile.act')).toHaveCount(0);
+  await page.locator('.pg[data-i="2"]').click({ button: 'right', position: { x: 200 * z, y: 300 * z } });
+  const placed = await itemBoxes(page);
+  const onPage3 = placed.find((b) => b.page === 2)!;
+  // blue-margin is 40 x 15 mm (113 x 43 pt), red is 40 x 40 mm.
+  expect(onPage3.w / onPage3.h).toBeGreaterThan(2);
+  await expect(page.locator('.it')).toHaveCount(3);
+});
+
+test('double-click on a library image keeps it active until Esc', async ({ page }) => {
+  await openPdf(page, fixture('three-pages.pdf'), 3);
+  await uploadImages(page, [fixture('red.png'), fixture('blue-margin.png')]);
+  await page.locator('.tile[title^="red"]').dblclick();
+  await expect(page.locator('.tile.act.keep')).toHaveCount(1);
+  await clickPagePoint(page, 0, 150, 150);
+  await clickPagePoint(page, 0, 350, 450);
+  await clickPagePoint(page, 1, 200, 300);
+  await expect(page.locator('.it')).toHaveCount(3);
+  await expect(page.locator('.tile.act.keep')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.tile.act')).toHaveCount(0);
+  await clickPagePoint(page, 2, 200, 300);
+  await expect(page.locator('.it')).toHaveCount(3);
 });

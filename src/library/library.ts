@@ -95,18 +95,26 @@ export function renderLib(): void {
     ids
       .map((id) => {
         const a = S.a[id]!;
-        const cls = `tile${S.place === id ? ' act' : ''}${S.edit === id && S.place !== id ? ' ed' : ''}`;
+        const cls = `tile${S.place === id ? ` act${S.placeKeep ? ' keep' : ''}` : ''}${S.edit === id && S.place !== id ? ' ed' : ''}`;
         return `<div class="${cls}" data-id="${escapeHtml(id)}" draggable="true">${a.out ? `<img src="${a.out}" alt="">` : '<span class="ld"></span>'}<button class="del" title="Remove">${ICONS.x}</button></div>`;
       })
       .join('') + (n && !ids.length ? '<p class="none">No images match.</p>' : '');
   lib.querySelectorAll<HTMLElement>('.tile').forEach((el) => {
     const id = el.dataset.id!;
     const a = S.a[id]!;
-    el.title = a.name + (S.place === id ? ' (active: click a page to place, double-click to stop)' : '');
+    el.title =
+      a.name +
+      (S.place !== id
+        ? ' (click: place once, double-click: keep placing)'
+        : S.placeKeep
+          ? ' (kept active: click pages to place, Esc to stop)'
+          : ' (active: click a page to place it once)');
     el.onclick = (ev) => {
       if ((ev.target as HTMLElement).closest('.del')) return;
       S.edit = id;
-      setPlace(S.place === id ? null : id);
+      // The second click of a double-click keeps the image active; a later single click releases it.
+      if (ev.detail >= 2) setPlace(id, true);
+      else setPlace(S.place === id ? null : id);
     };
     el.querySelector<HTMLElement>('.del')!.onclick = (ev) => {
       ev.stopPropagation();
@@ -154,6 +162,7 @@ export function addFiles(files: FileList | File[]): void {
 
 export function deleteAsset(id: string): void {
   if (S.place === id) setPlace(null);
+  if (S.lastUsed === id) S.lastUsed = null;
   if (S.edit === id) S.edit = null;
   const had = S.items.some((i) => i.kind === 'img' && i.t === id);
   delete S.a[id];

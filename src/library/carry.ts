@@ -44,10 +44,15 @@ export function moveGhost(e?: PointerEvent, page?: HTMLElement): void {
   });
 }
 
-/** Makes a library image active (carried on the cursor), or releases it with null. */
-export function setPlace(id: string | null): void {
+/**
+ * Makes a library image active (carried on the cursor), or releases it with null. With `keep` it stays
+ * active after each placement; otherwise the next click on a page places it once and releases it.
+ */
+export function setPlace(id: string | null, keep = false): void {
   const a = id ? S.a[id] : undefined;
   S.place = id && a?.out ? id : null;
+  S.placeKeep = !!S.place && keep;
+  if (S.place) S.lastUsed = S.place;
   const pages = byId('pages');
   if (S.place && a?.out) {
     if (S.tool !== 'select') {
