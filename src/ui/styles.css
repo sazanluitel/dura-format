@@ -1338,6 +1338,16 @@ main:not(.grid) .go {
   border-radius: 6px;
   color: var(--ink);
 }
+/* Save selected: just a title, the name box and the buttons. */
+#ssTitle {
+  margin-bottom: 14px;
+}
+#ssInfo:empty {
+  display: none;
+}
+#ssForm .acts {
+  margin-top: 18px;
+}
 /* File name with a fixed .pdf ending */
 .fname {
   height: 36px;

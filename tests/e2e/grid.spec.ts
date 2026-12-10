@@ -213,9 +213,9 @@ test('with pages selected, Save asks for a name and saves just those pages', asy
   await expect(page.locator('#bSaveLbl')).toHaveText('Save 3 pages');
 
   await page.locator('#bSave').click();
-  await expect(page.locator('#ssPages')).toHaveText('Pages 4, 6, 9 (3 of 10).');
+  await expect(page.locator('#ssTitle')).toHaveText('Save selected as new file');
   await expect(page.locator('#ssName')).toHaveValue('ten-pages-pages-4-6-9');
-  await expect(page.locator('#ssInfo')).toHaveText('Saves as ten-pages-pages-4-6-9.pdf');
+  await expect(page.locator('#ssInfo')).toHaveText('');
   // A name Windows cannot use is refused before saving.
   await page.locator('#ssName').fill('contract: final');
   await expect(page.locator('#ssInfo')).toContainText('cannot contain');

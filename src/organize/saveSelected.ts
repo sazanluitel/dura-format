@@ -4,7 +4,7 @@ import { platform } from '../platform';
 import { buildPdf } from '../export/exportPdf';
 import { runSave } from '../ui/toolbar';
 import { selectedPages } from './grid';
-import { cleanFileName, formatPageRanges, selectedFileName } from './pageRanges';
+import { cleanFileName, selectedFileName } from './pageRanges';
 
 /** Pages the open dialog will save; fixed when it opens (the dialog is modal, so they cannot change). */
 let pending: number[] = [];
@@ -14,7 +14,8 @@ const nameField = () => byId<HTMLInputElement>('ssName');
 function validate(): ReturnType<typeof cleanFileName> {
   const r = cleanFileName(nameField().value);
   const info = byId('ssInfo');
-  info.textContent = r.ok ? `Saves as ${r.value}` : r.error;
+  // Only problems are shown; a valid name needs no comment.
+  info.textContent = r.ok ? '' : r.error;
   info.classList.toggle('err', !r.ok);
   byId<HTMLButtonElement>('ssGo').disabled = !r.ok;
   return r;
@@ -26,9 +27,6 @@ export function openSaveSelected(): void {
   if (!pages.length) return;
   pending = pages;
   const positions = pages.map((p) => S.pord.indexOf(p));
-  const n = pages.length;
-  byId('ssPages').textContent =
-    `${n === 1 ? 'Page' : 'Pages'} ${formatPageRanges(positions)} (${n} of ${S.pord.length}).`;
   nameField().value = selectedFileName(
     S.name,
     positions.map((i) => i + 1),
