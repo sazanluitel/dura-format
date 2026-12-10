@@ -55,6 +55,33 @@ async function pdf(sizes, label) {
   return doc.save();
 }
 
+/** Page 1: a heading, a wrapped paragraph and a small table. Page 2: one line. For Word/Excel export. */
+async function textTablePdf() {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const page = doc.addPage([595, 842]);
+  const text = (s, x, y, size = 11, f = font) => page.drawText(s, { x, y: 842 - y, size, font: f });
+  text('Quarterly Report', 60, 80, 22, bold);
+  text('This report lists the items bought this quarter and what they', 60, 120);
+  text('cost. The table below shows each item with its amount.', 60, 134);
+  const rows = [
+    ['Item', 'Qty', 'Amount'],
+    ['Pens', '12', '1,250.00'],
+    ['Paper', '3', '(40.50)'],
+    ['Code', '007', '15%'],
+  ];
+  rows.forEach((r, i) => {
+    text(r[0], 60, 180 + i * 18);
+    text(r[1], 260, 180 + i * 18);
+    text(r[2], 380, 180 + i * 18);
+  });
+  doc.addPage([842, 595]).drawText('Second page in landscape', { x: 60, y: 520, size: 14, font });
+  doc.setCreationDate(new Date(Date.UTC(2026, 0, 1)));
+  doc.setModificationDate(new Date(Date.UTC(2026, 0, 1)));
+  return doc.save();
+}
+
 export async function makeFixtures() {
   writeFileSync(
     join(here, 'red.png'),
@@ -96,6 +123,7 @@ export async function makeFixtures() {
       (i) => `Extra ${i + 1}`,
     ),
   );
+  writeFileSync(join(here, 'text-table.pdf'), await textTablePdf());
   mkdirSync(join(here, 'generated'), { recursive: true });
   writeFileSync(
     join(here, 'generated', 'pages-300.pdf'),

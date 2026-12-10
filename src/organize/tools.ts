@@ -3,7 +3,9 @@ import { byId, toast } from '../ui/dom';
 import { hasDocument } from '../document/sources';
 import { platform, type OpenedFile } from '../platform';
 import { openDocuments } from '../viewer/viewer';
-import { openFromPicker } from '../ui/toolbar';
+import { openFromPicker, runSave, targetPages } from '../ui/toolbar';
+import { onDocumentChange } from '../events';
+import { savePagesAsExcel, savePagesAsWord } from '../convert/pdfToOffice';
 import { buildParts } from '../export/exportPdf';
 import { imagesToPdf } from '../convert/imagesToPdf';
 import { pdfNameForImage } from '../convert/imageMath';
@@ -74,6 +76,26 @@ async function rearrange(): Promise<void> {
   if (!(await ensureDocument())) return;
   setView('grid');
   toast('Drag pages to put them in a new order');
+}
+
+/** Word and Excel get the text of the shown pages, or of the selected ones in Multi page view. */
+async function convert(to: 'word' | 'excel'): Promise<void> {
+  if (!(await ensureDocument())) return;
+  if (S.editing) (document.activeElement as HTMLElement | null)?.blur();
+  const pages = targetPages();
+  toast(to === 'word' ? 'Making a Word document…' : 'Making an Excel workbook…');
+  await runSave(() => (to === 'word' ? savePagesAsWord(pages) : savePagesAsExcel(pages)));
+}
+
+/** Split and Rearrange need at least two pages; with nothing open they stay on, to ask for a PDF. */
+function updateToolButtons(): void {
+  const single = hasDocument() && S.pord.length < 2;
+  for (const id of ['tSplit', 'tArrange']) {
+    const b = byId<HTMLButtonElement>(id);
+    b.disabled = single;
+    b.dataset.tip ??= b.title;
+    b.title = single ? 'Needs a PDF with at least 2 pages' : b.dataset.tip;
+  }
 }
 
 type SplitMode = 'every' | 'ranges';
@@ -178,5 +200,9 @@ export function initTools(): void {
   byId('tImages').onclick = () => void imagesToPdfTool();
   byId('tSplit').onclick = () => void openSplit();
   byId('tArrange').onclick = () => void rearrange();
+  byId('tWord').onclick = () => void convert('word');
+  byId('tExcel').onclick = () => void convert('excel');
+  onDocumentChange(updateToolButtons);
+  updateToolButtons();
   initSplitDialog();
 }

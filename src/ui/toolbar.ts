@@ -169,7 +169,8 @@ function save(): void {
 }
 
 /** Pages that Save, Save as and Print act on: the selection in Multi page view, otherwise every page. */
-const targetPages = (): number[] => (pagesToSave() ? selectedPages() : [...S.pord]);
+/** Pages a whole-document action works on: the selection in Multi page view, otherwise every page. */
+export const targetPages = (): number[] => (pagesToSave() ? selectedPages() : [...S.pord]);
 
 function saveAsImages(format: ImageFormat): void {
   if (S.editing) (document.activeElement as HTMLElement | null)?.blur();

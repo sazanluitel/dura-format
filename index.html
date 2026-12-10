@@ -21,9 +21,6 @@
         </div>
       </div>
       <div class="side">
-        <div class="units">
-          Units<span class="seg"><button id="u-mm">mm</button><button id="u-cm">cm</button></span>
-        </div>
         <div class="tools">
           <h2>Tools</h2>
           <div class="tgrid">
@@ -47,7 +44,25 @@
             <button id="tArrange" title="Drag pages into a new order">
               <svg viewBox="0 0 24 24"><path d="M4 7h13M14 4l3 3-3 3M20 17H7M10 14l-3 3 3 3" /></svg>Rearrange
             </button>
+            <button id="tWord" title="Save the text of this PDF as an editable Word document (.docx)">
+              <svg viewBox="0 0 24 24">
+                <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+                <path d="M14 3v6h6M8 13h8M8 17h5" /></svg
+              >PDF to Word
+            </button>
+            <button
+              id="tExcel"
+              title="Save the text and tables of this PDF as an Excel workbook (.xlsx), one sheet per page"
+            >
+              <svg viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M3 10h18M3 15h18M9 4v16" /></svg
+              >PDF to Excel
+            </button>
           </div>
+        </div>
+        <div class="units">
+          Units<span class="seg"><button id="u-mm">mm</button><button id="u-cm">cm</button></span>
         </div>
         <div class="lib">
           <div class="ch">

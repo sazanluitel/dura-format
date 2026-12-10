@@ -42,7 +42,7 @@ The user is an engineer, works on Windows, and is in Nepal. Text input must supp
 - Open a PDF with the button in the empty canvas, by dropping a PDF anywhere on the window, or with the folder icon at the far left of the toolbar (to open another PDF later).
 - All pages render one below another. Each page is labelled **"Page N of M"**.
 - Zoom from 50% to 300% (default 130%).
-- Left sidebar: app name, **Units** switch (mm / cm), **Images** library, footer "Files stay on this computer".
+- Left sidebar: app name, **Tools** card, **Units** switch (mm / cm, moved below Tools at the user's request), **Images** library, footer "Files stay on this computer".
 - Top toolbar (one row): open, tools, colours, tool options, then on the right: copy-to-all-pages and delete (only when an item is selected), undo, redo, zoom, Clear, **Save**.
 
 ### 3.2 Image library (signatures, stamps, logos — any image)
@@ -135,6 +135,10 @@ A **Tools** card in the sidebar, above Images. All tools use the same page core 
 - **Images to PDF**: pick images in any format the browser can read (JPG, PNG, WEBP, GIF, BMP, AVIF; not HEIC in Chrome/Edge). Each image becomes one page at its own size, large images fitted to A4 in their own orientation; phone photo rotation (EXIF) is respected. JPG and PNG are embedded as they are, other formats are converted to PNG. With nothing open they open as a new document (`<first image name>.pdf`); with a document open the pages are added at the end and selected.
 - **Split PDF**: a dialog with "Every N pages" or "Ranges" (`1-3, 4-10`, one file per range, in the current page order); shows how many files it will make. Each part is saved as `<name>-part-1.pdf`, … The browser may ask once to allow several downloads.
 - **Rearrange**: opens Multi page view.
+- **PDF to Word**: saves `<name>.docx` with the text as editable paragraphs (wrapped lines joined; headings, by larger size, in bold), one Word section per page with the page's size and orientation. Table-like lines keep their columns with tab stops.
+- **PDF to Excel**: saves `<name>.xlsx`, one sheet per page ("Page 1", ...). Columns are found from the gaps between pieces of text; amounts such as `1,234.50`, `1,23,456` or `(40.50)` become numbers, while codes with leading zeros, long digit strings, dates and percentages stay text.
+- Both convert the pages as shown (order, rotation), or only the selected pages in Multi page view. They use the PDF's own text only: placed images, drawings and pictures in the PDF are not included. A PDF with no text (a scan or a picture) gets a message suggesting Save as PDF/JPG/PNG instead; there is no OCR. Text from PDFs with broken font maps (some Nepali PDFs) may come out garbled, because the PDF itself does not say which letters it shows.
+- **Split PDF** and **Rearrange** are turned off while the open document has only one page.
 - With no PDF open, a tool asks for one first.
 
 ---
@@ -156,6 +160,7 @@ A **Tools** card in the sidebar, above Images. All tools use the same page core 
 - **pdf.js** renders pages. The reference file uses 3.11.174 from cdnjs; the new project uses the latest `pdfjs-dist` (6.5.438 at the time of the port) because 3.11.174 has a known flaw where a crafted PDF can run script (CVE-2024-4367). The user chose this.
 - **pdf-lib 1.17.1** builds the saved PDF. It has had no release since 2021. It works for everything here, but cannot encrypt PDFs. It is loaded only when saving.
 - Both are bundled from npm. pdf.js data files (CMaps, standard fonts, wasm decoders, ICC profiles) are copied to `public/pdfjs/` by `scripts/copy-pdfjs-assets.mjs`, and the UI fonts come from `@fontsource`, so nothing is fetched from the network.
+- **docx** (MIT) writes Word files; it is loaded only when converting. Excel files are written by a small writer in `src/convert/xlsx.ts` on **fflate** (MIT, zip). `write-excel-file` was tried and dropped: it pulls in Node-only packages with known security advisories.
 - Storage for the image library is IndexedDB behind the small `ImageStore` interface (`src/library/store.ts`). SQLite was considered and not needed for now; the interface lets it be swapped later (e.g. the Tauri SQL plugin).
 
 ### 5.2 Coordinates
@@ -299,7 +304,7 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 - [x] Phase 2: Viewer for large PDFs (done 2026-12-10, together with Phase 1 at the user's request). Placeholders for every page, canvases only near the viewport, zoom keeps the page at the top in place. 300-page PDF: first page in about 0.6 s on the production build, 60 fps scrolling with GPU. No thumbnail sidebar (user's decision).
 
 **How to run:** `npm install`, then `npm run dev` (http://localhost:5173). Tests: `npm test` (unit), `npx playwright install chromium` once, then `npm run test:e2e`. Other scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run fixtures`.
-- [x] Phase 3: Web features (done 2026-12-10). Ctrl+scroll zoom with a typeable zoom box in a bottom bar; Multi page view with previews, selection, drag to rearrange, rotate/delete selected; Save selected pages; Tools card with Merge, Images to PDF, Split and Rearrange; Save as PDF/JPG/PNG. Pages can come from several files (`src/document/sources.ts`). 100 unit tests and 40 e2e tests pass.
+- [x] Phase 3: Web features (done 2026-12-10). Ctrl+scroll zoom with a typeable zoom box in a bottom bar; Multi page view with previews, selection, drag to rearrange, rotate/delete selected; Save selected pages; Tools card with Merge, Images to PDF, Split, Rearrange, PDF to Word and PDF to Excel; Save as PDF/JPG/PNG. Pages can come from several files (`src/document/sources.ts`). 100 unit tests and 40 e2e tests pass.
 - [ ] Phase 4: PWA + Tauri desktop
 - [ ] Phase 5: Polish
 

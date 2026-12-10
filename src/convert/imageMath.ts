@@ -95,10 +95,17 @@ export function pdfNameForImage(name: string): string {
   return `${name.replace(/\.[a-z0-9]{1,5}$/i, '') || 'images'}.pdf`;
 }
 
+/** "report.pdf", "docx" -> "report.docx": the name a Word or Excel copy of the document is saved under. */
+export function officeFileName(name: string, ext: 'docx' | 'xlsx'): string {
+  return `${name.replace(/\.pdf$/i, '') || 'document'}.${ext}`;
+}
+
 export function mimeFor(fileName: string): string {
   const ext = /\.([a-z0-9]+)$/i.exec(fileName)?.[1]?.toLowerCase();
   if (ext === 'jpg' || ext === 'jpeg') return 'image/jpeg';
   if (ext === 'png') return 'image/png';
   if (ext === 'pdf') return 'application/pdf';
+  if (ext === 'docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if (ext === 'xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   return 'application/octet-stream';
 }
