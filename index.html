@@ -3,7 +3,12 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>PDF Sign and Stamp</title>
+    <title>Dura Format</title>
+    <meta name="description" content="Sign, stamp and annotate PDFs. Files stay on this computer." />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <!-- Linked here, not imported from main.ts, so the page never paints unstyled (icons flash black). -->
     <link rel="stylesheet" href="/src/ui/styles.css" />
   </head>
@@ -16,7 +21,7 @@
             <path d="M14 20h6" /></svg
         ></span>
         <div>
-          <h1>PDF Sign &amp; Stamp</h1>
+          <h1>Dura Format</h1>
           <p>Sign, stamp and annotate PDFs</p>
         </div>
       </div>
@@ -330,6 +335,23 @@
         </div>
       </form>
     </dialog>
+    <dialog id="confirmDlg" class="dlg" aria-labelledby="cfTitle" aria-describedby="cfText">
+      <form method="dialog">
+        <h2 id="cfTitle"></h2>
+        <p id="cfText" class="hint"></p>
+        <div class="acts">
+          <button value="cancel" id="cfCancel">Cancel</button>
+          <button value="ok" class="primary" id="cfOk"></button>
+        </div>
+      </form>
+    </dialog>
+    <div id="update" role="status" hidden>
+      <span>A new version of Dura Format is ready.</span>
+      <button id="updateGo" class="primary">Restart</button>
+      <button id="updateLater" class="ib" title="Later" aria-label="Later">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>
     <div id="drop">Drop a PDF to open, or images to add</div>
     <div id="toast"></div>
     <script type="module" src="/src/main.ts"></script>

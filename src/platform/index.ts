@@ -11,8 +11,8 @@ export interface Platform {
   openPdfs(): Promise<OpenedFile[]>;
   /** Shows a file picker for images (any format the system can show). Resolves [] on cancel. */
   openImages(): Promise<OpenedFile[]>;
-  /** A PDF opened by the operating system ("Open with", double-click). */
-  onExternalOpen(cb: (f: OpenedFile) => void): void;
+  /** PDFs opened by the operating system ("Open with", double-click); several at once open as one document. */
+  onExternalOpen(cb: (files: OpenedFile[]) => void): void;
   /** Save always writes a new file; the original PDF is never overwritten. The type follows the name's extension. */
   saveCopy(bytes: Uint8Array, suggestedName: string): Promise<void>;
   saveAs?(bytes: Uint8Array, suggestedName: string): Promise<void>;

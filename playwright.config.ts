@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 5199;
+// Production build, for the offline (service worker) tests; the dev server never registers one.
+const PWA_PORT = 5198;
+const PWA_DIR = 'node_modules/.e2e-dist';
 
 const browser = {
   ...devices['Desktop Chrome'],
@@ -31,7 +34,8 @@ export default defineConfig({
     reducedMotion: 'reduce',
   },
   projects: [
-    { name: 'chromium', testIgnore: /large-pdf/, use: browser },
+    { name: 'chromium', testIgnore: /large-pdf|pwa/, use: browser },
+    { name: 'pwa', testMatch: /pwa/, use: { ...browser, baseURL: `http://localhost:${PWA_PORT}` } },
     // Timing checks run on their own, after the other tests, so parallel browsers do not skew them.
     {
       name: 'large-pdf',
@@ -41,12 +45,23 @@ export default defineConfig({
       use: browser,
     },
   ],
-  webServer: {
-    // --bypass-lock lets the tests run while `npm start` is open in another terminal.
-    command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
-    env: { VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
-    url: `http://localhost:${PORT}`,
-    reuseExistingServer: !process.env.CI,
-    timeout: 60_000,
-  },
+  webServer: [
+    {
+      // --bypass-lock lets the tests run while `npm start` is open in another terminal.
+      command: `npx vite --port ${PORT} --strictPort --bypass-lock`,
+      env: { VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
+      url: `http://localhost:${PORT}`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 60_000,
+    },
+    {
+      // Built into its own folder so the tests never replace the user's dist/.
+      command: `npx vite build --outDir ${PWA_DIR} --emptyOutDir --logLevel warn && npx vite preview --outDir ${PWA_DIR} --port ${PWA_PORT} --strictPort`,
+      env: { VITE_CACHE_DIR: 'node_modules/.vite-e2e' },
+      url: `http://localhost:${PWA_PORT}`,
+      // Always a fresh build: an old server would test yesterday's files.
+      reuseExistingServer: false,
+      timeout: 120_000,
+    },
+  ],
 });

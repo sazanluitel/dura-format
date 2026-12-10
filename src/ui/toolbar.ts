@@ -16,6 +16,7 @@ import { isPrinting, printPages } from '../export/printPdf';
 import { savePagesAsImages, type ImageFormat } from '../convert/pagesToImages';
 import { buildPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
+import { markSaved } from '../document/unsaved';
 
 const UNIT_KEY = 'ss-unit';
 
@@ -164,11 +165,11 @@ function save(): void {
   void runSave(async () => {
     const name = signedFileName(S.name);
     await platform().saveCopy(await buildPdf(), name);
+    markSaved();
     toast(`Saved a signed copy: ${name}`);
   });
 }
 
-/** Pages that Save, Save as and Print act on: the selection in Multi page view, otherwise every page. */
 /** Pages a whole-document action works on: the selection in Multi page view, otherwise every page. */
 export const targetPages = (): number[] => (pagesToSave() ? selectedPages() : [...S.pord]);
 

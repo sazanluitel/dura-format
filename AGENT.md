@@ -255,7 +255,7 @@ interface Platform {
   openPdf(): Promise<OpenedFile | null>;            // file picker
   openPdfs(): Promise<OpenedFile[]>;                 // file picker allowing several PDFs (Merge); [] on cancel
   openImages(): Promise<OpenedFile[]>;               // file picker for images (Images to PDF); [] on cancel
-  onExternalOpen(cb: (f: OpenedFile) => void): void; // PDF opened by the OS ("Open with", double-click)
+  onExternalOpen(cb: (files: OpenedFile[]) => void): void; // PDFs opened by the OS ("Open with", double-click); several open as one document
   saveCopy(bytes: Uint8Array, suggestedName: string): Promise<void>; // Save: always a new file; file type follows the extension (.pdf/.jpg/.png)
   saveAs?(bytes: Uint8Array, suggestedName: string): Promise<void>;  // only if the user asks for it
   printPdf(bytes: Uint8Array): Promise<void>;        // system print dialog for a PDF
@@ -307,10 +307,12 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 **How to run:** `npm install`, then `npm run dev` (http://localhost:5173). Tests: `npm test` (unit), `npx playwright install chromium` once, then `npm run test:e2e`. Other scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run fixtures`.
 - [x] Phase 3: Web features (done 2026-12-10). Ctrl+scroll zoom with a typeable zoom box in a bottom bar; Multi page view with previews, selection, drag to rearrange, rotate/delete selected; Save selected pages; Tools card with Merge, Images to PDF, Split, Rearrange, PDF to Word and PDF to Excel; Save as PDF/JPG/PNG. Pages can come from several files (`src/document/sources.ts`). 100 unit tests and 40 e2e tests pass.
 - [ ] Phase 4: PWA + Tauri desktop
+  - [x] PWA part (2026-12-10). App name **Dura Format** (user's decision). `public/manifest.webmanifest` (standalone, icons from `scripts/make-icons.mjs`, PDF file handler, `launch_handler: focus-existing`). Own service worker, no plugin (user's decision): `scripts/pwa/sw-template.js`, filled in after each build by `scripts/pwa/plugin.mjs` with every built file (about 6.7 MB) and a content hash as cache version; production builds only. A new version waits until the user presses **Restart** in the update notice (asked first if there are unsaved changes). "Open with" uses the launch queue; if the open PDF has unsaved changes the app asks before replacing it (`src/document/unsaved.ts`, `src/ui/confirm.ts`). Security headers in `scripts/pwa/headers.mjs`, applied by `vite preview` so the `pwa` e2e project runs under the real CSP. Deploy guide: `docs/DEPLOY.md` (nginx + Cloudflare Tunnel).
+  - [ ] Tauri part. Decided: identifier `com.duraformat.desktop` (permanent); Save opens a system Save dialog every time, in the original's folder, with `<name>-signed.pdf` filled in.
 - [ ] Phase 5: Polish
 
 ## 10. Open decisions (ask the user when you reach them)
-- Final app name (affects installers, window title, icons, bundle identifier).
-- Whether to add "Save As" (choose folder and name) next to Save in the PWA/desktop versions.
+- ~~Final app name~~ Decided: **Dura Format**, identifier `com.duraformat.desktop`.
+- Whether to add "Save As" (choose folder and name) next to Save in the PWA. Desktop: Save always asks where (user's decision).
 - ~~Whether to add a page thumbnail sidebar.~~ Decided: no, for now.
 - Whether to sign installers (Windows certificate, Apple developer account).

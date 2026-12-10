@@ -1,6 +1,8 @@
 /// <reference types="vitest/config" />
 import { defineConfig } from 'vite';
 import { copyPdfjsAssets } from './scripts/copy-pdfjs-assets.mjs';
+import { serviceWorker } from './scripts/pwa/plugin.mjs';
+import { SECURITY_HEADERS } from './scripts/pwa/headers.mjs';
 
 export default defineConfig({
   // Relative base so the built site works from any folder, file server or (later) Tauri.
@@ -14,10 +16,15 @@ export default defineConfig({
         copyPdfjsAssets();
       },
     },
+    serviceWorker(),
   ],
   // Pre-bundle up front; otherwise the dev server reloads the page the first time a PDF is opened or saved.
   optimizeDeps: {
     include: ['pdfjs-dist', 'pdf-lib'],
+  },
+  // The production preview serves the same security headers as the real server (docs/DEPLOY.md).
+  preview: {
+    headers: SECURITY_HEADERS,
   },
   build: {
     target: 'es2022',

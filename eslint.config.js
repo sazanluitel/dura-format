@@ -17,4 +17,17 @@ export default tseslint.config(
     files: ['**/*.mjs', 'scripts/**', 'tests/fixtures/**'],
     languageOptions: { globals: { process: 'readonly', console: 'readonly', Buffer: 'readonly' } },
   },
+  {
+    files: ['scripts/pwa/sw-template.js'],
+    languageOptions: {
+      globals: {
+        self: 'readonly',
+        caches: 'readonly',
+        fetch: 'readonly',
+        URL: 'readonly',
+        Request: 'readonly',
+        __FILES__: 'readonly',
+      },
+    },
+  },
 );

@@ -1,5 +1,6 @@
 import type { OpenedFile, Platform } from './index';
 import { mimeFor } from '../convert/imageMath';
+import { toast } from '../ui/dom';
 
 const readFile = async (f: File): Promise<OpenedFile> => ({
   name: f.name,
@@ -93,13 +94,40 @@ async function printPdf(bytes: Uint8Array): Promise<void> {
   printFrame = frame;
 }
 
+interface LaunchParams {
+  files?: readonly FileSystemHandle[];
+}
+interface LaunchQueue {
+  setConsumer(consumer: (params: LaunchParams) => void): void;
+}
+
+const isPdfName = (name: string): boolean => /\.pdf$/i.test(name);
+
+/**
+ * The installed PWA receives PDFs from "Open with" and double-clicks through the launch queue (Chrome and
+ * Edge; other browsers have no file handling, and the app is opened from its own Open button there).
+ */
+function onExternalOpen(cb: (files: OpenedFile[]) => void): void {
+  const queue = (window as Window & { launchQueue?: LaunchQueue }).launchQueue;
+  if (!queue) return;
+  queue.setConsumer((params) => {
+    const handles = (params.files ?? []).filter(
+      (h): h is FileSystemFileHandle => h.kind === 'file' && isPdfName(h.name),
+    );
+    if (!handles.length) return;
+    Promise.all(handles.map(async (h) => readFile(await h.getFile()))).then(cb, (err: unknown) => {
+      console.error('Could not read the PDF the system opened', err);
+      toast('Could not open this PDF');
+    });
+  });
+}
+
 export function createWebPlatform(): Platform {
   return {
     openPdf: async () => (await pickFiles('application/pdf', false))[0] ?? null,
     openPdfs: () => pickFiles('application/pdf', true),
     openImages: () => pickFiles('image/*', true),
-    // PWA "Open with" file handling is added in Phase 3.
-    onExternalOpen: () => {},
+    onExternalOpen,
     saveCopy: async (bytes, name) => download(bytes, name),
     printPdf,
   };
