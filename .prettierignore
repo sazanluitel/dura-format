@@ -1,0 +1,9 @@
+dist/
+legacy/
+public/pdfjs/
+node_modules/
+test-results/
+playwright-report/
+tests/fixtures/*.pdf
+tests/fixtures/*.png
+package-lock.json
