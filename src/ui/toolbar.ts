@@ -12,6 +12,7 @@ import { openDocument } from '../viewer/viewer';
 import { updateViewUi, viewMode } from '../organize/view';
 import { selectedPages } from '../organize/grid';
 import { openSaveSelected } from '../organize/saveSelected';
+import { isPrinting, printPages } from '../export/printPdf';
 import { buildPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 
@@ -36,6 +37,7 @@ export function ui(): void {
   const txt = it?.kind === 'text' ? it : null;
   byId('cnt').textContent = '';
   byId<HTMLButtonElement>('bSave').disabled = !hasDocument() || saveBusy;
+  byId<HTMLButtonElement>('bPrint').disabled = !hasDocument() || isPrinting();
   byId<HTMLButtonElement>('bClear').disabled = !n;
   byId<HTMLButtonElement>('bUndo').disabled = !history.canUndo;
   byId<HTMLButtonElement>('bRedo').disabled = !history.canRedo;
@@ -118,9 +120,12 @@ let saveBusy = false;
 const pagesToSave = (): number => (viewMode() === 'grid' ? selectedPages().length : 0);
 
 export function updateSaveButton(): void {
+  const n = pagesToSave();
+  byId('bPrint').title = n
+    ? `Print the ${n === 1 ? 'selected page' : `${n} selected pages`}`
+    : 'Print all pages';
   if (saveBusy) return;
   const b = byId<HTMLButtonElement>('bSave');
-  const n = pagesToSave();
   byId('bSaveLbl').textContent = n ? `Save ${n} page${n === 1 ? '' : 's'}` : 'Save';
   b.title = n
     ? `Save the ${n === 1 ? 'selected page' : `${n} selected pages`} as a new PDF. Your original PDF is not changed.`
@@ -224,4 +229,5 @@ export function initToolbar(): void {
   byId('u-mm').onclick = () => setUnit('mm');
   byId('u-cm').onclick = () => setUnit('cm');
   byId('bSave').onclick = save;
+  byId('bPrint').onclick = () => void printPages(pagesToSave() ? selectedPages() : S.pord);
 }

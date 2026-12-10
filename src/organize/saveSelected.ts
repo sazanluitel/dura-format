@@ -22,10 +22,13 @@ function validate(): ReturnType<typeof cleanFileName> {
 }
 
 /** Asks for a file name, then saves the selected pages (in their current order) as a new PDF. */
-export function openSaveSelected(): void {
-  const pages = selectedPages();
+export function openSaveSelected(
+  pages: number[] = selectedPages(),
+  title = 'Save selected as new file',
+): void {
   if (!pages.length) return;
   pending = pages;
+  byId('ssTitle').textContent = title;
   const positions = pages.map((p) => S.pord.indexOf(p));
   nameField().value = selectedFileName(
     S.name,

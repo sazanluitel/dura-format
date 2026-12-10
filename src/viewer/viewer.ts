@@ -24,13 +24,18 @@ import {
 } from './pageView';
 import { addSource, clearSources, hasDocument, type Source } from '../document/sources';
 
+const PRINT_ICON =
+  '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>';
+
 const PAGE_TOOLS: Record<PageAction, [string, string]> = {
   del: ['Delete this page', '<path d="M6 6l12 12M18 6L6 18"/>'],
   up: ['Move page up', '<path d="M12 19V5M6 11l6-6 6 6"/>'],
   down: ['Move page down', '<path d="M12 5v14M6 13l6 6 6-6"/>'],
   rot: ['Rotate page 90°', '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>'],
+  save: ['Save this page as a new PDF', '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'],
+  print: ['Print this page', PRINT_ICON],
 };
-const PAGE_TOOL_ORDER: PageAction[] = ['del', 'up', 'down', 'rot'];
+const PAGE_TOOL_ORDER: PageAction[] = ['del', 'up', 'down', 'rot', 'save', 'print'];
 
 export const pageEl = (p: number): HTMLElement | null => getView(p)?.el ?? null;
 

@@ -96,6 +96,7 @@ A small vertical column of icon buttons beside each page's top-right corner, sti
 - **Delete this page** (×). Disabled when only one page is left.
 - **Move page up / Move page down.** Disabled on the first / last page.
 - **Rotate page 90°** clockwise. Everything placed or drawn on the page turns with the paper.
+- **Save this page** (opens the name dialog, suggested `<name>-page-N`) and **Print this page** (added in Phase 3).
 - All page changes work with undo and redo.
 
 ### 3.9 Undo / redo
@@ -110,6 +111,7 @@ In Multi page view: `Ctrl+A` select all pages · `Esc` clear the selection (or c
 - **Save** downloads a **new file** named `<original name>-signed.pdf`. **The original PDF is never changed.** This is the user's explicit decision.
 - The export applies page order, deletions and rotations, then draws images, text and the ink layer.
 - Text is exported as a high-resolution image (4× scale) so any font and Nepali text look exactly as on screen. The ink layer is exported per page as one image at 3× scale with multiply blending.
+- **Print** (printer icon beside Save, added in Phase 3 at the user's request): builds the same PDF as Save and opens the browser's print dialog through its PDF viewer in an off-screen frame (vector quality). In Multi page view with pages selected it prints only those pages. If the browser refuses to print from the frame, the PDF opens in a new tab instead.
 
 ### 3.12 Zoom and bottom bar (added in Phase 3)
 - A bottom bar (like MS Word): "Page N of M" on the left (in Multi page view: "12 pages · 3 selected"), the **Single page / Multi page** switch and the zoom controls on the right. Zoom is no longer in the top toolbar.
@@ -121,7 +123,7 @@ In Multi page view: `Ctrl+A` select all pages · `Esc` clear the selection (or c
 - Select pages by click, Ctrl+click, Shift+click, Ctrl+A, arrow keys, or by typing numbers into the **Select** box (`4, 6, 9` or `1-3, 7`); the box also shows the current selection.
 - **Drag to rearrange** (pointer events, blue insertion line, auto-scroll near the edges). Dragging a selected page moves the whole selection, in order.
 - The top toolbar shows page actions instead of the editing tools: **Rotate** and **Delete** the selected pages (one undo step each; at least one page always stays).
-- There is one **Save** button (user's decision). In Multi page view with pages selected it reads "Save 3 pages" and opens a small dialog, "Save selected as new file", with just an editable file name (suggested: `<name>-pages-4-6-9` for up to five pages, else `<name>-selected-pages`; `.pdf` is added). Names Windows cannot use are refused. Only the selected pages are saved, in their current order. With no selection (Esc clears it), or in Single page view, Save saves the whole document as before. No printing (user's decision).
+- There is one **Save** button (user's decision). In Multi page view with pages selected it reads "Save 3 pages" and opens a small dialog, "Save selected as new file", with just an editable file name (suggested: `<name>-pages-4-6-9` for up to five pages, else `<name>-selected-pages`; `.pdf` is added). Names Windows cannot use are refused. Only the selected pages are saved, in their current order. With no selection (Esc clears it), or in Single page view, Save saves the whole document as before. Print follows the same rule.
 - Double-click a preview (or Enter) to open that page in Single page view. In this view the zoom box sets the preview size (10–60%).
 
 ### 3.14 Tools (added in Phase 3)
@@ -246,6 +248,7 @@ interface Platform {
   onExternalOpen(cb: (f: OpenedFile) => void): void; // PDF opened by the OS ("Open with", double-click)
   saveCopy(bytes: Uint8Array, suggestedName: string): Promise<void>; // Save: always a new file
   saveAs?(bytes: Uint8Array, suggestedName: string): Promise<void>;  // only if the user asks for it
+  printPdf(bytes: Uint8Array): Promise<void>;        // system print dialog for a PDF
 }
 interface OpenedFile { name: string; bytes: Uint8Array; }
 ```
@@ -269,7 +272,7 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 - Ctrl+scroll zoom anchored at the pointer; zoom % is a box you can type into; zoom moves to a bottom bar.
 - Bottom bar (like MS Word): "Page N of M", Single page / Multi page switch, zoom.
 - Multi page view: grid of small pages with page numbers that also show the user's additions; select (click, Ctrl, Shift, typed ranges like `1-3, 7`); drag to rearrange; rotate/delete selected.
-- Save selected pages as a new PDF (no printing, user's decision).
+- Save selected pages as a new PDF; print all, selected or single pages (user's later decision).
 - Tools section: Merge (files open into the editor as one document), Split (every N pages or ranges, one file per part), Extract pages, Rearrange.
 - Internally: a page key `p` maps to `{ source file, page index }` so pages can come from several files.
 - Done when: all of the above work with undo/redo and are covered by e2e tests.

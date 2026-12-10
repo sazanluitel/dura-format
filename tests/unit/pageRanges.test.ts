@@ -143,6 +143,7 @@ describe('splitEvery', () => {
 describe('file names', () => {
   it('lists up to five page numbers in the name, sorted', () => {
     expect(selectedFileName('report.pdf', [9, 4, 6])).toBe('report-pages-4-6-9.pdf');
+    expect(selectedFileName('report.pdf', [7])).toBe('report-page-7.pdf');
     expect(selectedFileName('Report.PDF', [1, 2, 3, 4, 5])).toBe('Report-pages-1-2-3-4-5.pdf');
   });
 

@@ -95,7 +95,12 @@ const baseName = (name: string): string => name.replace(/\.pdf$/i, '') || 'docum
 /** "report.pdf" and pages 4, 6, 9 -> "report-pages-4-6-9.pdf"; more than five pages -> "report-selected-pages.pdf". */
 export function selectedFileName(name: string, pageNumbers: readonly number[]): string {
   const nums = [...pageNumbers].sort((a, b) => a - b);
-  const tail = nums.length >= 1 && nums.length <= 5 ? `pages-${nums.join('-')}` : 'selected-pages';
+  const tail =
+    nums.length === 1
+      ? `page-${nums[0]}`
+      : nums.length >= 2 && nums.length <= 5
+        ? `pages-${nums.join('-')}`
+        : 'selected-pages';
   return `${baseName(name)}-${tail}.pdf`;
 }
 

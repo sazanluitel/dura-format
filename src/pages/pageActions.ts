@@ -6,8 +6,10 @@ import { ui } from '../ui/toolbar';
 import { drawItems, itemSize } from '../items/items';
 import { paintPage } from '../annotate/ink';
 import { pageEl, removePage, rerenderPage, updatePageUi } from '../viewer/viewer';
+import { openSaveSelected } from '../organize/saveSelected';
+import { printPages } from '../export/printPdf';
 
-export type PageAction = 'del' | 'up' | 'down' | 'rot';
+export type PageAction = 'del' | 'up' | 'down' | 'rot' | 'save' | 'print';
 
 /** Removes pages from the document in one undo step. At least one page always stays. */
 export function deletePages(keys: readonly number[]): boolean {
@@ -87,5 +89,7 @@ export async function pageAction(a: PageAction, p: number): Promise<void> {
   if (a === 'del') deletePage(p);
   else if (a === 'up') movePage(p, -1);
   else if (a === 'down') movePage(p, 1);
-  else await rotatePage(p);
+  else if (a === 'rot') await rotatePage(p);
+  else if (a === 'save') openSaveSelected([p], 'Save page as new file');
+  else await printPages([p]);
 }

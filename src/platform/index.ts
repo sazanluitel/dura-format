@@ -14,6 +14,8 @@ export interface Platform {
   /** Save always writes a new file; the original PDF is never overwritten. */
   saveCopy(bytes: Uint8Array, suggestedName: string): Promise<void>;
   saveAs?(bytes: Uint8Array, suggestedName: string): Promise<void>;
+  /** Opens the system print dialog for a PDF. */
+  printPdf(bytes: Uint8Array): Promise<void>;
 }
 
 let current: Platform | null = null;

@@ -49,6 +49,49 @@ function download(bytes: Uint8Array, name: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
+let printFrame: HTMLIFrameElement | null = null;
+let printUrl: string | null = null;
+
+/**
+ * Prints through the browser's own PDF viewer in an off-screen frame, so the pages print as vectors at full
+ * quality. The previous frame is kept until the next print, because the print dialog may still be open.
+ * If the browser will not print from a frame, the PDF opens in a new tab to print from there.
+ */
+async function printPdf(bytes: Uint8Array): Promise<void> {
+  printFrame?.remove();
+  if (printUrl) URL.revokeObjectURL(printUrl);
+  const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }));
+  printUrl = url;
+  const frame = document.createElement('iframe');
+  frame.id = 'printFrame';
+  frame.title = 'Print';
+  frame.setAttribute('aria-hidden', 'true');
+  frame.tabIndex = -1;
+  // Not display:none: browsers do not load the PDF viewer in a hidden frame.
+  Object.assign(frame.style, {
+    position: 'fixed',
+    left: '-10px',
+    top: '0',
+    width: '1px',
+    height: '1px',
+    border: '0',
+    opacity: '0',
+    pointerEvents: 'none',
+  });
+  frame.onload = () => {
+    try {
+      frame.contentWindow!.focus();
+      frame.contentWindow!.print();
+    } catch (err) {
+      console.warn('Printing from a frame failed; opening the PDF instead', err);
+      window.open(url, '_blank', 'noopener');
+    }
+  };
+  frame.src = url;
+  document.body.appendChild(frame);
+  printFrame = frame;
+}
+
 export function createWebPlatform(): Platform {
   return {
     openPdf: async () => (await pickPdfs(false))[0] ?? null,
@@ -56,5 +99,6 @@ export function createWebPlatform(): Platform {
     // PWA "Open with" file handling is added in Phase 3.
     onExternalOpen: () => {},
     saveCopy: async (bytes, name) => download(bytes, name),
+    printPdf,
   };
 }
