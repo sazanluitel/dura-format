@@ -77,7 +77,7 @@ test('Merge into an open document adds pages at the end; they can be moved, sign
   await expect(page.locator('#pgInfo')).toHaveText('Page 1 of 5');
 
   await uploadImages(page, [fixture('red.png')]);
-  await page.locator('.tile[title^=\"red\"]').click();
+  await page.locator('.tile[title^="red"]').click();
   await expect(page.locator('.tile.act')).toHaveCount(1);
   await clickPagePoint(page, 3, 400, 200);
   await page.keyboard.press('Escape');

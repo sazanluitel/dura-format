@@ -28,7 +28,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Print prints every page with what was placed on it', async ({ page }) => {
   await uploadImages(page, [fixture('red.png')]);
-  await page.locator('.tile[title^=\"red\"]').click();
+  await page.locator('.tile[title^="red"]').click();
   await expect(page.locator('.tile.act')).toHaveCount(1);
   await clickPagePoint(page, 1, 200, 300);
   await page.keyboard.press('Escape');

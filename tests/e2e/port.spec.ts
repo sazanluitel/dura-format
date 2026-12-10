@@ -90,7 +90,7 @@ test('places, resizes and rotates images, and the saved PDF matches the screen',
 test('rotating a page turns its image and pen stroke with it', async ({ page }) => {
   await openPdf(page, fixture('three-pages.pdf'), 3);
   await uploadImages(page, [fixture('red.png')]);
-  await page.locator('.tile[title^=\"red\"]').click();
+  await page.locator('.tile[title^="red"]').click();
   await expect(page.locator('.tile.act')).toHaveCount(1);
   await clickPagePoint(page, 0, 120, 160);
   await page.keyboard.press('Escape');

@@ -128,7 +128,7 @@ test('scrolling through 300 pages stays responsive', async ({ page }) => {
 test('items on a far page are kept and saved', async ({ page }) => {
   await openPdf(page, BIG, 300);
   await uploadImages(page, [fixture('red.png')]);
-  await page.locator('.tile[title^=\"red\"]').click();
+  await page.locator('.tile[title^="red"]').click();
   await expect(page.locator('.tile.act')).toHaveCount(1);
   await scrollToPage(page, 200);
   await expect(rendered(page, 200)).toHaveCount(1);
