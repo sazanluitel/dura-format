@@ -1,0 +1,26 @@
+export interface OpenedFile {
+  name: string;
+  bytes: Uint8Array;
+}
+
+/** The only place where the web (PWA) and desktop (Tauri) builds may differ. */
+export interface Platform {
+  /** Shows a file picker. Resolves null if the user cancels. */
+  openPdf(): Promise<OpenedFile | null>;
+  /** A PDF opened by the operating system ("Open with", double-click). */
+  onExternalOpen(cb: (f: OpenedFile) => void): void;
+  /** Save always writes a new file; the original PDF is never overwritten. */
+  saveCopy(bytes: Uint8Array, suggestedName: string): Promise<void>;
+  saveAs?(bytes: Uint8Array, suggestedName: string): Promise<void>;
+}
+
+let current: Platform | null = null;
+
+export function setPlatform(p: Platform): void {
+  current = p;
+}
+
+export function platform(): Platform {
+  if (!current) throw new Error('Platform not initialised');
+  return current;
+}
