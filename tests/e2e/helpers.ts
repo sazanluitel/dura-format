@@ -36,7 +36,7 @@ export async function uploadImages(page: Page, files: string[]): Promise<void> {
 
 /** Current zoom as a number (1.3 = 130%). */
 export async function zoomOf(page: Page): Promise<number> {
-  return parseInt((await page.locator('#zLbl').textContent()) ?? '100', 10) / 100;
+  return parseInt(await page.locator('#zVal').inputValue(), 10) / 100;
 }
 
 export interface ItemBox {

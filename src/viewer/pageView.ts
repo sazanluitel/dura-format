@@ -181,10 +181,23 @@ export async function renderView(v: PageView): Promise<void> {
 
 /** Renders every page currently near the viewport (after zoom, rotation or undo). */
 export function refreshNear(): void {
+  clearTimeout(refreshTimer);
+  holding = false;
   for (const p of near) {
     const v = views.get(p);
     if (v) void renderView(v);
   }
+}
+
+// While the user is zooming continuously (Ctrl+wheel, pinch) pages are only stretched; they are drawn
+// sharp once zooming pauses, instead of once per wheel event.
+let holding = false;
+let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function scheduleRefresh(delayMs = 150): void {
+  holding = true;
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(refreshNear, delayMs);
 }
 
 function scrollRoot(): HTMLElement | null {
@@ -209,7 +222,7 @@ export function observePages(): void {
         v.el.classList.toggle('near', e.isIntersecting);
         if (e.isIntersecting) {
           near.add(v.p);
-          void renderView(v);
+          if (!holding) void renderView(v);
         } else near.delete(v.p);
       }
     },

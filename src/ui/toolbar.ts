@@ -7,7 +7,8 @@ import { paintAll } from '../annotate/ink';
 import { clearAll, copySelectedToAllPages, deleteItem, drawItems } from '../items/items';
 import { setPlace } from '../library/carry';
 import { renderLib } from '../library/library';
-import { openDocument, zoom } from '../viewer/viewer';
+import { openDocument } from '../viewer/viewer';
+import { updateZoomField } from './statusbar';
 import { buildSignedPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 
@@ -36,7 +37,7 @@ export function ui(): void {
   byId<HTMLButtonElement>('bUndo').disabled = !history.canUndo;
   byId<HTMLButtonElement>('bRedo').disabled = !history.canRedo;
   byId('selAct').hidden = !it;
-  byId('zLbl').textContent = `${Math.round(S.scale * 100)}%`;
+  updateZoomField();
   byId('u-mm').className = S.unit === 'mm' ? 'on' : '';
   byId('u-cm').className = S.unit === 'cm' ? 'on' : '';
   document
@@ -188,8 +189,6 @@ export function initToolbar(): void {
     commit();
     toast('Cleared. Use Undo to bring it back.');
   };
-  byId('zIn').onclick = () => zoom(1.15);
-  byId('zOut').onclick = () => zoom(1 / 1.15);
   byId('u-mm').onclick = () => setUnit('mm');
   byId('u-cm').onclick = () => setUnit('cm');
   byId('bSave').onclick = () => void save();

@@ -133,16 +133,6 @@
           </button>
         </span>
         <span class="vsep"></span>
-        <span class="grp">
-          <button class="ib" id="zOut" title="Zoom out">
-            <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
-          </button>
-          <span id="zLbl">130%</span>
-          <button class="ib" id="zIn" title="Zoom in">
-            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
-          </button>
-        </span>
-        <span class="vsep"></span>
         <span id="cnt"></span>
         <button id="bClear" title="Remove everything you added">Clear</button>
         <button
@@ -167,6 +157,28 @@
           <button class="primary" id="bOpenEmpty">Open PDF</button>
         </div>
       </div>
+      <footer class="sbar">
+        <span id="pgInfo" aria-live="polite"></span>
+        <span class="sp"></span>
+        <span class="grp">
+          <button class="ib sm" id="zOut" title="Zoom out (Ctrl+scroll)">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+          </button>
+          <input
+            id="zVal"
+            type="text"
+            inputmode="numeric"
+            value="130%"
+            title="Zoom: type a value and press Enter"
+            aria-label="Zoom"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button class="ib sm" id="zIn" title="Zoom in (Ctrl+scroll)">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+        </span>
+      </footer>
     </main>
     <div id="drop">Drop a PDF to open, or images to add</div>
     <div id="toast"></div>

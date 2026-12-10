@@ -1,5 +1,4 @@
 import { S, type Point } from '../state';
-import { clamp } from '../geometry';
 import { commit, history, undo } from '../actions';
 import { byId, hasDragType, toast } from '../ui/dom';
 import { setTool, ui } from '../ui/toolbar';
@@ -11,7 +10,17 @@ import { renderLib } from '../library/library';
 import { pageAction, type PageAction } from '../pages/pageActions';
 import type { OpenedFile } from '../platform';
 import { loadPdf } from './pdfjs';
-import { dropView, ensureView, getView, observePages, refreshNear, setPageProxies } from './pageView';
+import { anchorScroll, clampScale } from './zoomMath';
+import { updatePageInfo } from '../ui/statusbar';
+import {
+  dropView,
+  ensureView,
+  getView,
+  observePages,
+  refreshNear,
+  scheduleRefresh,
+  setPageProxies,
+} from './pageView';
 
 const PAGE_TOOLS: Record<PageAction, [string, string]> = {
   del: ['Delete this page', '<path d="M6 6l12 12M18 6L6 18"/>'],
@@ -100,7 +109,7 @@ function buildPageShell(p: number): HTMLElement {
  * Lays out every page in display order as a placeholder of the right size. Pages near the viewport are
  * rendered by the observers in pageView.ts; existing pages keep their canvases where possible.
  */
-export async function renderDocument(): Promise<void> {
+export async function renderDocument(opts: { deferRender?: boolean } = {}): Promise<void> {
   if (!S.pdf) return;
   const box = byId('pages');
   const keep = new Set(S.pord);
@@ -120,7 +129,8 @@ export async function renderDocument(): Promise<void> {
   drawItems();
   paintAll();
   updatePageUi();
-  refreshNear();
+  if (opts.deferRender) scheduleRefresh();
+  else refreshNear();
 }
 
 /** Updates a page after its rotation changed. */
@@ -134,33 +144,62 @@ export function removePage(p: number): void {
   dropView(p);
 }
 
-/** The page at the top of the visible area and how far down it is scrolled (0..1). */
-function scrollAnchor(): { el: HTMLElement; frac: number; top: number } | null {
-  const top = byId('main').querySelector('.bar')!.getBoundingClientRect().bottom;
-  for (const p of S.pord) {
-    const el = pageEl(p);
-    if (!el) continue;
-    const r = el.getBoundingClientRect();
-    if (r.bottom > top) return { el, frac: r.height ? (top - r.top) / r.height : 0, top };
-  }
-  return null;
+/** Top edge of the visible document area (below the sticky toolbar). */
+export function viewTop(): number {
+  return byId('main').querySelector('.bar')!.getBoundingClientRect().bottom;
 }
 
-export function zoom(factor: number): void {
-  S.scale = clamp(+(S.scale * factor).toFixed(2), 0.5, 3);
+/**
+ * The page whose box contains screen height y, or the nearest one. Pages are stacked in display order,
+ * so a binary search keeps this cheap enough to run on every scroll frame of a long document.
+ */
+export function pageAtY(y: number): HTMLElement | null {
+  const els = S.pord.map(pageEl).filter((el): el is HTMLElement => el != null);
+  if (!els.length) return null;
+  let lo = 0;
+  let hi = els.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (els[mid]!.getBoundingClientRect().bottom < y) lo = mid + 1;
+    else hi = mid;
+  }
+  const el = els[lo]!;
+  const r = el.getBoundingClientRect();
+  if (y >= r.top || lo === 0) return el;
+  const prev = els[lo - 1]!;
+  return y - prev.getBoundingClientRect().bottom < r.top - y ? prev : el;
+}
+
+/**
+ * Sets the zoom. The screen point `at` (default: the top centre of the view) stays over the same spot of
+ * the same page. With `continuous`, pages are only stretched until zooming pauses.
+ */
+export function zoomTo(scale: number, at?: { x: number; y: number }, continuous = false): void {
+  const next = clampScale(scale);
+  if (next === S.scale) return;
+  S.scale = next;
   if (!S.pdf) {
     ui();
     return;
   }
-  const anchor = scrollAnchor();
-  void renderDocument();
-  // Keep the same part of the same page at the top of the view.
-  if (anchor) {
-    const r = anchor.el.getBoundingClientRect();
-    byId('main').scrollTop += r.top + anchor.frac * r.height - anchor.top;
+  const main = byId('main');
+  const mr = main.getBoundingClientRect();
+  const x = at?.x ?? mr.left + mr.width / 2;
+  const y = at?.y ?? viewTop();
+  const page = pageAtY(y);
+  const before = page?.getBoundingClientRect();
+  void renderDocument({ deferRender: continuous });
+  if (page && before) {
+    const { dx, dy } = anchorScroll(before, page.getBoundingClientRect(), x, y);
+    main.scrollLeft += dx;
+    main.scrollTop += dy;
   }
+  ui();
 }
 
+export function zoom(factor: number): void {
+  zoomTo(S.scale * factor);
+}
 /** Puts the page tools inside the page edge when there is no room beside it. */
 export function fitPageTools(): void {
   const mr = byId('main').getBoundingClientRect();
@@ -181,6 +220,7 @@ export function updatePageUi(): void {
     q('down').disabled = i === n - 1;
     q('del').disabled = n <= 1;
   });
+  updatePageInfo();
 }
 
 function bindPage(w: HTMLElement, pi: number): void {
