@@ -36,6 +36,9 @@ const topPage = (page: Page) =>
     return Number(el?.dataset.i);
   });
 
+// One at a time: these tests measure timing.
+test.describe.configure({ mode: 'serial' });
+
 test.beforeEach(async ({ page }) => {
   await openApp(page);
 });
