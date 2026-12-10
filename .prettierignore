@@ -7,3 +7,4 @@ playwright-report/
 tests/fixtures/*.pdf
 tests/fixtures/*.png
 package-lock.json
+AGENT.md

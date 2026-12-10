@@ -1,0 +1,196 @@
+import { COLORS, S, isDrawTool, selectedItem, type FontKey, type TextItem, type Tool } from '../state';
+import { clamp } from '../geometry';
+import { commit, history, redo, undo } from '../actions';
+import { ICONS, byId, toast } from './dom';
+import { updateCursor } from '../annotate/cursors';
+import { paintAll } from '../annotate/ink';
+import { clearAll, copySelectedToAllPages, deleteItem, drawItems } from '../items/items';
+import { setPlace } from '../library/carry';
+import { renderLib } from '../library/library';
+import { openDocument, zoom } from '../viewer/viewer';
+import { buildSignedPdf, signedFileName } from '../export/exportPdf';
+import { platform } from '../platform';
+
+const UNIT_KEY = 'ss-unit';
+
+export function setTool(t: Tool): void {
+  S.tool = t;
+  if (S.place) setPlace(null);
+  if (t !== 'select' && S.sel) {
+    S.sel = null;
+    drawItems();
+  }
+  byId('pages').className = isDrawTool(t) ? 'draw' : t === 'text' ? 'text' : '';
+  ui();
+}
+
+/** Syncs every toolbar and sidebar control with the state. */
+export function ui(): void {
+  updateCursor();
+  const n = S.items.length + S.strokes.length;
+  const it = selectedItem();
+  const txt = it?.kind === 'text' ? it : null;
+  byId('cnt').textContent = '';
+  byId<HTMLButtonElement>('bSave').disabled = !S.pdf;
+  byId<HTMLButtonElement>('bClear').disabled = !n;
+  byId<HTMLButtonElement>('bUndo').disabled = !history.canUndo;
+  byId<HTMLButtonElement>('bRedo').disabled = !history.canRedo;
+  byId('selAct').hidden = !it;
+  byId('zLbl').textContent = `${Math.round(S.scale * 100)}%`;
+  byId('u-mm').className = S.unit === 'mm' ? 'on' : '';
+  byId('u-cm').className = S.unit === 'cm' ? 'on' : '';
+  document
+    .querySelectorAll<HTMLElement>('#tools button')
+    .forEach((b) => b.classList.toggle('on', b.dataset.t === S.tool));
+  const col = txt ? txt.color : S.color;
+  document
+    .querySelectorAll<HTMLElement>('#cols button')
+    .forEach((b) => b.classList.toggle('on', (b.dataset.c ?? '').toLowerCase() === col.toLowerCase()));
+  const preset = COLORS.includes(col.toLowerCase());
+  byId<HTMLInputElement>('cPick').value = col;
+  byId('cpk').classList.toggle('on', !preset);
+  byId('cpk').style.background = preset ? '' : col;
+  const drawing = isDrawTool(S.tool);
+  byId('gSize').hidden = !drawing;
+  byId('cols').hidden = S.tool === 'eraser';
+  if (isDrawTool(S.tool)) {
+    byId<HTMLInputElement>('sz').value = String(S.sz[S.tool]);
+    byId('szV').textContent = `${S.sz[S.tool]} pt`;
+  }
+  byId('gText').hidden = !(S.tool === 'text' || txt);
+  const tSize = byId<HTMLInputElement>('tSize');
+  if (document.activeElement !== tSize) tSize.value = String(Math.round(txt ? txt.fs : S.fs));
+  byId<HTMLSelectElement>('tFont').value = txt ? txt.font : S.font;
+  byId('tBold').classList.toggle('on', txt ? !!txt.bold : S.bold);
+}
+
+function applyToSelectedText(fn: (it: TextItem) => void): void {
+  const it = selectedItem();
+  if (it?.kind === 'text') {
+    fn(it);
+    drawItems();
+    commit();
+  }
+}
+
+function setColor(c: string): void {
+  S.color = c;
+  applyToSelectedText((it) => (it.color = c));
+  ui();
+}
+
+function setUnit(u: 'mm' | 'cm'): void {
+  S.unit = u;
+  try {
+    localStorage.setItem(UNIT_KEY, u);
+  } catch (err) {
+    console.warn('Could not remember the unit', err);
+  }
+  renderLib();
+  ui();
+}
+
+export function loadUnit(): void {
+  try {
+    if (localStorage.getItem(UNIT_KEY) === 'cm') S.unit = 'cm';
+  } catch (err) {
+    console.warn('Could not read the saved unit', err);
+  }
+}
+
+export async function openFromPicker(): Promise<void> {
+  try {
+    const f = await platform().openPdf();
+    if (f) await openDocument(f);
+  } catch (err) {
+    console.error(err);
+    toast('Could not open this PDF');
+  }
+}
+
+async function save(): Promise<void> {
+  const b = byId<HTMLButtonElement>('bSave');
+  if (S.editing) (document.activeElement as HTMLElement | null)?.blur();
+  b.disabled = true;
+  b.textContent = 'Saving…';
+  try {
+    const out = await buildSignedPdf();
+    const name = signedFileName(S.name);
+    await platform().saveCopy(out, name);
+    toast(`Saved a signed copy: ${name}`);
+  } catch (e) {
+    console.error(e);
+    toast(`Could not save: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  b.disabled = false;
+  b.innerHTML = `${ICONS.dl}Save`;
+}
+
+export function initToolbar(): void {
+  byId('tools').onclick = (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+    if (b?.dataset.t) setTool(b.dataset.t as Tool);
+  };
+  byId('cols').innerHTML =
+    COLORS.map((c) => `<button data-c="${c}" style="background:${c}" title="Colour"></button>`).join('') +
+    '<label class="cpk" id="cpk" title="Custom colour"><input type="color" id="cPick"></label>';
+  byId('cols').onclick = (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+    if (b?.dataset.c) setColor(b.dataset.c);
+  };
+  const pick = byId<HTMLInputElement>('cPick');
+  pick.oninput = () => {
+    S.color = pick.value;
+    const it = selectedItem();
+    if (it?.kind === 'text') {
+      it.color = S.color;
+      drawItems();
+    }
+    ui();
+  };
+  pick.onchange = () => {
+    if (selectedItem()?.kind === 'text') commit();
+  };
+  const sz = byId<HTMLInputElement>('sz');
+  sz.oninput = () => {
+    if (isDrawTool(S.tool)) S.sz[S.tool] = +sz.value;
+    byId('szV').textContent = `${sz.value} pt`;
+    updateCursor();
+  };
+  const tSize = byId<HTMLInputElement>('tSize');
+  tSize.onchange = () => {
+    const v = clamp(+tSize.value || 14, 4, 144);
+    S.fs = v;
+    applyToSelectedText((it) => (it.fs = v));
+  };
+  const tFont = byId<HTMLSelectElement>('tFont');
+  tFont.onchange = () => {
+    S.font = tFont.value as FontKey;
+    applyToSelectedText((it) => (it.font = S.font));
+  };
+  byId('tBold').onclick = () => {
+    if (selectedItem()?.kind === 'text') applyToSelectedText((i) => (i.bold = !i.bold));
+    else S.bold = !S.bold;
+    ui();
+  };
+  byId('bOpen').onclick = () => void openFromPicker();
+  byId('bOpenEmpty').onclick = () => void openFromPicker();
+  byId('bUndo').onclick = undo;
+  byId('bRedo').onclick = redo;
+  byId('bDel').onclick = () => {
+    if (S.sel != null) deleteItem(S.sel);
+  };
+  byId('bAll').onclick = copySelectedToAllPages;
+  byId('bClear').onclick = () => {
+    clearAll();
+    drawItems();
+    paintAll();
+    commit();
+    toast('Cleared. Use Undo to bring it back.');
+  };
+  byId('zIn').onclick = () => zoom(1.15);
+  byId('zOut').onclick = () => zoom(1 / 1.15);
+  byId('u-mm').onclick = () => setUnit('mm');
+  byId('u-cm').onclick = () => setUnit('cm');
+  byId('bSave').onclick = () => void save();
+}

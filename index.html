@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PDF Sign and Stamp</title>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <span class="lg"
+          ><svg viewBox="0 0 24 24">
+            <path d="M4 20l4-1 11-11-3-3L5 16z" />
+            <path d="M14 20h6" /></svg
+        ></span>
+        <div>
+          <h1>PDF Sign &amp; Stamp</h1>
+          <p>Sign, stamp and annotate PDFs</p>
+        </div>
+      </div>
+      <div class="side">
+        <div class="units">
+          Units<span class="seg"><button id="u-mm">mm</button><button id="u-cm">cm</button></span>
+        </div>
+        <div class="lib">
+          <div class="ch">
+            <h2>Images <span class="cnt" id="libN"></span></h2>
+            <label class="btn sm2" for="fImg" id="bAdd" title="Upload images"
+              ><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>Add</label
+            >
+          </div>
+          <label class="up" for="fImg" id="upZone"
+            ><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14" /></svg><b>Upload images</b
+            ><small>Signatures, stamps, logos · PNG or JPG<br />Transparent PNG works best</small></label
+          >
+          <input type="file" id="fImg" accept="image/png,image/jpeg,image/webp" multiple />
+          <div class="sizeP" id="sizeP" hidden></div>
+          <input type="search" id="libQ" class="q" placeholder="Search images" hidden />
+          <div id="lib"></div>
+        </div>
+      </div>
+      <div class="foot">
+        <svg viewBox="0 0 24 24">
+          <rect x="5" y="11" width="14" height="9" rx="2" />
+          <path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg
+        >Files stay on this computer
+      </div>
+    </aside>
+
+    <main id="main">
+      <div class="bar">
+        <button class="ib" id="bOpen" title="Open another PDF">
+          <svg viewBox="0 0 24 24">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          </svg>
+        </button>
+        <span class="vsep"></span>
+        <span class="grp" id="tools">
+          <button class="ib" data-t="select" title="Select (V)">
+            <svg viewBox="0 0 24 24"><path d="M6 3l12 9-5.5 1.2L10 19z" /></svg>
+          </button>
+          <button class="ib" data-t="text" title="Text (T)">
+            <svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6" /></svg>
+          </button>
+          <button class="ib" data-t="pen" title="Pen (P)">
+            <svg viewBox="0 0 24 24"><path d="M4 20l4-1 11-11-3-3L5 16z" /></svg>
+          </button>
+          <button class="ib" data-t="hl" title="Highlighter (H)">
+            <svg viewBox="0 0 24 24"><path d="M9 14l-5 6h7l2-3M9 14l6-10 5 3-6 10z" /></svg>
+          </button>
+          <button class="ib" data-t="line" title="Line (L)">
+            <svg viewBox="0 0 24 24"><path d="M5 19L19 5" /></svg>
+          </button>
+          <button class="ib" data-t="arrow" title="Arrow (A)">
+            <svg viewBox="0 0 24 24"><path d="M5 19L19 5M10 5h9v9" /></svg>
+          </button>
+          <button class="ib" data-t="rect" title="Rectangle (R)">
+            <svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5" /></svg>
+          </button>
+          <button class="ib" data-t="eraser" title="Eraser (E)">
+            <svg viewBox="0 0 24 24">
+              <path d="M9 20h11M4.5 15.5l9-9a2 2 0 0 1 2.8 0l2.2 2.2a2 2 0 0 1 0 2.8L11 19H8z" />
+            </svg>
+          </button>
+        </span>
+        <span class="vsep"></span>
+        <span class="cols" id="cols"></span>
+        <span class="opt" id="gSize"
+          ><input type="range" id="sz" min="1" max="40" step="0.5" title="Brush size" /><span id="szV"></span
+        ></span>
+        <span class="opt" id="gText">
+          <select id="tFont" title="Font">
+            <option value="sans">Sans</option>
+            <option value="serif">Serif</option>
+            <option value="hand">Handwriting</option>
+          </select>
+          <label class="fld" title="Font size"
+            ><input type="number" id="tSize" min="4" max="144" step="1" /><em>pt</em></label
+          >
+          <button class="ib" id="tBold" title="Bold">
+            <svg viewBox="0 0 24 24">
+              <path d="M7 4h6a4 4 0 0 1 0 8H7zM7 12h7a4 4 0 0 1 0 8H7z" stroke-width="2.2" />
+            </svg>
+          </button>
+        </span>
+        <span class="sp"></span>
+        <span class="grp" id="selAct" hidden>
+          <button class="ib" id="bAll" title="Copy to all pages">
+            <svg viewBox="0 0 24 24">
+              <rect x="8" y="8" width="12" height="12" rx="2" />
+              <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" />
+            </svg>
+          </button>
+          <button class="ib danger" id="bDel" title="Delete (Del)">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
+          </button>
+          <span class="vsep"></span>
+        </span>
+        <span class="grp">
+          <button class="ib" id="bUndo" title="Undo (Ctrl+Z)">
+            <svg viewBox="0 0 24 24">
+              <path d="M9 14L4 9l5-5" />
+              <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+            </svg>
+          </button>
+          <button class="ib" id="bRedo" title="Redo (Ctrl+Y)">
+            <svg viewBox="0 0 24 24">
+              <path d="M15 14l5-5-5-5" />
+              <path d="M20 9H10a6 6 0 0 0 0 12h3" />
+            </svg>
+          </button>
+        </span>
+        <span class="vsep"></span>
+        <span class="grp">
+          <button class="ib" id="zOut" title="Zoom out">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+          </button>
+          <span id="zLbl">130%</span>
+          <button class="ib" id="zIn" title="Zoom in">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+        </span>
+        <span class="vsep"></span>
+        <span id="cnt"></span>
+        <button id="bClear" title="Remove everything you added">Clear</button>
+        <button
+          id="bSave"
+          class="primary"
+          title="Save a signed copy as a new file. Your original PDF is not changed."
+        >
+          <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>Save
+        </button>
+      </div>
+      <div id="pages">
+        <div class="empty">
+          <span class="ico"
+            ><svg viewBox="0 0 24 24">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+              <path d="M14 3v5h5" /></svg
+          ></span>
+          <h3>Open a PDF to get started</h3>
+          <p>
+            Add your signature and stamp, type text, draw or highlight. You can also drop a PDF anywhere here.
+          </p>
+          <button class="primary" id="bOpenEmpty">Open PDF</button>
+        </div>
+      </div>
+    </main>
+    <div id="drop">Drop a PDF to open, or images to add</div>
+    <div id="toast"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
