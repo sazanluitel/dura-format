@@ -1,10 +1,10 @@
 import { byId, hasDragType, toast } from './dom';
 import { addFiles } from '../library/library';
-import { openDocument } from '../viewer/viewer';
+import { openDocuments } from '../viewer/viewer';
 
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
-/** Dropping a PDF anywhere opens it; dropping images adds them to the library. */
+/** Dropping PDFs anywhere opens them (several open as one document); dropping images adds them to the library. */
 export function initDragDrop(): void {
   const overlay = byId('drop');
   let depth = 0;
@@ -28,11 +28,13 @@ export function initDragDrop(): void {
   addEventListener('drop', (e) => {
     hide();
     const files = [...(e.dataTransfer?.files ?? [])];
-    const pdf = files.find(isPdf);
-    if (pdf) {
+    const pdfs = files.filter(isPdf);
+    if (pdfs.length) {
       e.preventDefault();
-      pdf.arrayBuffer().then(
-        (buf) => openDocument({ name: pdf.name, bytes: new Uint8Array(buf) }),
+      Promise.all(
+        pdfs.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
+      ).then(
+        (opened) => openDocuments(opened),
         (err: unknown) => {
           console.error(err);
           toast('Could not open this PDF');

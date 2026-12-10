@@ -43,45 +43,44 @@ function checkOrder(order: readonly number[]): void {
   }
 }
 
-/**
- * Builds a PDF of the given pages, in the given order (default: every displayed page): applies rotations,
- * then draws images, text (as 4x images) and each page's ink layer (3x). The original bytes are not modified.
- *
- * The first opened file is the base, so its metadata, outline and form fields are kept; pages of other
- * files are copied in. Pages of the base that are not listed are dropped.
- */
-export async function buildPdf(order: readonly number[] = S.pord): Promise<Uint8Array> {
-  const base = sourceList()[0];
-  if (!base) throw new Error('No PDF is open');
-  checkOrder(order);
-  // pdf-lib is only needed when saving, so it is loaded on demand to keep start-up light.
-  const { PDFDocument, degrees } = await import('pdf-lib');
-  await loadTextFonts();
-  const doc = await PDFDocument.load(base.bytes, { ignoreEncryption: true });
-  const basePages = doc.getPages();
-  const pageFor = new Map<number, PDFPage>();
-  const fromOthers = new Map<Source, number[]>();
+type PdfLib = typeof import('pdf-lib');
+type PdfDoc = import('pdf-lib').PDFDocument;
+
+// pdf-lib is only needed when saving, so it is loaded on demand to keep start-up light.
+const loadPdfLib = (): Promise<PdfLib> => import('pdf-lib');
+
+/** Groups pages by the file they come from, keeping their order within each file. */
+function bySource(order: readonly number[]): Map<Source, number[]> {
+  const groups = new Map<Source, number[]>();
   for (const p of order) {
     const ref = pageRef(p)!;
-    if (ref.source === base) {
-      const pg = basePages[ref.index];
-      if (!pg) throw new Error(`Page ${ref.index + 1} is missing from ${base.name}`);
-      pageFor.set(p, pg);
-    } else {
-      fromOthers.set(ref.source, [...(fromOthers.get(ref.source) ?? []), p]);
-    }
+    groups.set(ref.source, [...(groups.get(ref.source) ?? []), p]);
   }
-  // One copy per file, so resources shared between its pages (fonts, images) are copied only once.
-  for (const [src, keys] of fromOthers) {
-    const other = await PDFDocument.load(src.bytes, { ignoreEncryption: true });
-    const copied = await doc.copyPages(
-      other,
-      keys.map((p) => pageRef(p)!.index),
-    );
-    keys.forEach((p, k) => pageFor.set(p, copied[k]!));
-  }
+  return groups;
+}
 
-  for (let k = basePages.length - 1; k >= 0; k--) doc.removePage(k);
+/** Copies the listed pages of `from` into `doc`, one call per file so shared fonts and images are copied once. */
+async function copyInto(
+  doc: PdfDoc,
+  from: PdfDoc,
+  keys: number[],
+  pageFor: Map<number, PDFPage>,
+): Promise<void> {
+  const copied = await doc.copyPages(
+    from,
+    keys.map((p) => pageRef(p)!.index),
+  );
+  keys.forEach((p, k) => pageFor.set(p, copied[k]!));
+}
+
+/** Adds the pages to `doc` in order, applies the user's rotations, then draws everything placed on them. */
+async function assemble(
+  lib: PdfLib,
+  doc: PdfDoc,
+  order: readonly number[],
+  pageFor: Map<number, PDFPage>,
+): Promise<void> {
+  const { degrees } = lib;
   for (const p of order) {
     const pg = pageFor.get(p)!;
     doc.addPage(pg);
@@ -117,6 +116,63 @@ export async function buildPdf(order: readonly number[] = S.pord): Promise<Uint8
     paintInk(ctx, p, k);
     put(degrees, page, await doc.embedPng(c.toDataURL('image/png')), 0, 0, pd.w, pd.h, 0);
   }
+}
 
+/**
+ * Builds a PDF of the given pages, in the given order (default: every displayed page): applies rotations,
+ * then draws images, text (as 4x images) and each page's ink layer (3x). The original bytes are not modified.
+ *
+ * The first opened file is the base, so its metadata, outline and form fields are kept; pages of other
+ * files are copied in. Pages of the base that are not listed are dropped.
+ */
+export async function buildPdf(order: readonly number[] = S.pord): Promise<Uint8Array> {
+  const base = sourceList()[0];
+  if (!base) throw new Error('No PDF is open');
+  checkOrder(order);
+  const lib = await loadPdfLib();
+  await loadTextFonts();
+  const doc = await lib.PDFDocument.load(base.bytes, { ignoreEncryption: true });
+  const basePages = doc.getPages();
+  const pageFor = new Map<number, PDFPage>();
+  for (const [src, keys] of bySource(order)) {
+    if (src === base) {
+      for (const p of keys) {
+        const pg = basePages[pageRef(p)!.index];
+        if (!pg) throw new Error(`Page ${pageRef(p)!.index + 1} is missing from ${base.name}`);
+        pageFor.set(p, pg);
+      }
+    } else {
+      await copyInto(doc, await lib.PDFDocument.load(src.bytes, { ignoreEncryption: true }), keys, pageFor);
+    }
+  }
+  for (let k = basePages.length - 1; k >= 0; k--) doc.removePage(k);
+  await assemble(lib, doc, order, pageFor);
   return doc.save();
+}
+
+/**
+ * Builds one PDF per part (for Split), yielding each as soon as it is ready so it can be saved before the
+ * next is built. Every source file is read once for all parts, instead of once per part.
+ */
+export async function* buildParts(parts: readonly (readonly number[])[]): AsyncGenerator<Uint8Array> {
+  if (!sourceList().length) throw new Error('No PDF is open');
+  if (!parts.length) throw new Error('There are no parts to save');
+  for (const order of parts) checkOrder(order);
+  const lib = await loadPdfLib();
+  await loadTextFonts();
+  const loaded = new Map<Source, PdfDoc>();
+  for (const order of parts) {
+    const doc = await lib.PDFDocument.create();
+    const pageFor = new Map<number, PDFPage>();
+    for (const [src, keys] of bySource(order)) {
+      let from = loaded.get(src);
+      if (!from) {
+        from = await lib.PDFDocument.load(src.bytes, { ignoreEncryption: true });
+        loaded.set(src, from);
+      }
+      await copyInto(doc, from, keys, pageFor);
+    }
+    await assemble(lib, doc, order, pageFor);
+    yield await doc.save();
+  }
 }

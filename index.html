@@ -24,6 +24,30 @@
         <div class="units">
           Units<span class="seg"><button id="u-mm">mm</button><button id="u-cm">cm</button></span>
         </div>
+        <div class="tools">
+          <h2>Tools</h2>
+          <div class="tgrid">
+            <button
+              id="tMerge"
+              title="Combine PDFs into one. With a PDF open, their pages are added at the end."
+            >
+              <svg viewBox="0 0 24 24"><path d="M6 4v5a6 6 0 0 0 12 0V4M12 15v5" /></svg>Merge PDFs
+            </button>
+            <button id="tSplit" title="Save parts of this PDF as separate files">
+              <svg viewBox="0 0 24 24"><path d="M12 4v5M12 9a6 6 0 0 0-6 6v5M12 9a6 6 0 0 1 6 6v5" /></svg
+              >Split PDF
+            </button>
+            <button id="tExtract" title="Save chosen pages as a new PDF">
+              <svg viewBox="0 0 24 24">
+                <path d="M13 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M13 3v5h5M18 8v4M15 17h6M18 14l3 3-3 3" />
+              </svg>
+              Extract pages
+            </button>
+            <button id="tArrange" title="Drag pages into a new order">
+              <svg viewBox="0 0 24 24"><path d="M4 7h13M14 4l3 3-3 3M20 17H7M10 14l-3 3 3 3" /></svg>Rearrange
+            </button>
+          </div>
+        </div>
         <div class="lib">
           <div class="ch">
             <h2>Images <span class="cnt" id="libN"></span></h2>
@@ -227,6 +251,42 @@
         </span>
       </footer>
     </main>
+    <dialog id="splitDlg" class="dlg" aria-labelledby="splitTitle">
+      <form id="splitForm">
+        <h2 id="splitTitle">Split PDF</h2>
+        <p class="hint">
+          <span id="splitCount"></span> Each part is saved as its own file; your original PDF is not changed.
+          Your browser may ask once to allow several downloads.
+        </p>
+        <label class="row"
+          ><input type="radio" name="splitMode" id="splitEvery" checked />Every
+          <input
+            id="splitN"
+            type="text"
+            inputmode="numeric"
+            value="1"
+            aria-label="Pages per file"
+            autocomplete="off"
+          />
+          pages</label
+        >
+        <label class="row"
+          ><input type="radio" name="splitMode" id="splitRanges" />Ranges
+          <input
+            id="splitR"
+            type="text"
+            placeholder="e.g. 1-3, 4-10"
+            aria-label="Page ranges, one file each"
+            autocomplete="off"
+            spellcheck="false"
+        /></label>
+        <p id="splitInfo" class="info" aria-live="polite"></p>
+        <div class="acts">
+          <button type="button" id="splitCancel">Cancel</button>
+          <button type="submit" class="primary" id="splitGo">Split</button>
+        </div>
+      </form>
+    </dialog>
     <div id="drop">Drop a PDF to open, or images to add</div>
     <div id="toast"></div>
     <script type="module" src="/src/main.ts"></script>

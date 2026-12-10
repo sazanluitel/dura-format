@@ -1270,6 +1270,107 @@ main:not(.grid) .go {
   display: block;
   box-shadow: 0 0 0 1px var(--line);
 }
+/* Tools card and Split dialog */
+.tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tools h2 {
+  font-size: 13.5px;
+  margin: 0;
+  font-weight: 600;
+}
+.tgrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.tgrid button {
+  justify-content: flex-start;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.tgrid svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mute);
+}
+.dlg {
+  width: min(420px, calc(100vw - 32px));
+  padding: 20px 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  color: var(--ink);
+}
+.dlg::backdrop {
+  background: rgba(17, 24, 39, 0.35);
+}
+.dlg h2 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dlg .hint {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--mute);
+}
+.dlg .row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  font-size: 13.5px;
+}
+.dlg .row input[type='radio'] {
+  accent-color: var(--acc);
+  margin: 0 2px 0 0;
+}
+.dlg .row input[type='text'] {
+  font: inherit;
+  height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  color: var(--ink);
+}
+#splitN {
+  width: 64px;
+}
+#splitR {
+  flex: 1;
+  min-width: 0;
+}
+.dlg .row input[type='text']:focus {
+  outline: none;
+  border-color: var(--acc);
+  box-shadow: 0 0 0 2px var(--accbg);
+}
+.dlg .info {
+  min-height: 18px;
+  margin: 10px 0 16px;
+  font-size: 12.5px;
+  color: var(--mute);
+  overflow-wrap: anywhere;
+}
+/* Dark rather than red: red is kept for delete. */
+.dlg .info.err {
+  color: var(--ink);
+  font-weight: 500;
+}
+.dlg .acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.dlg .acts button {
+  height: 34px;
+  padding: 0 16px;
+}
 #toast {
   position: fixed;
   /* clear the 38px bottom bar */
