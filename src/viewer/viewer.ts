@@ -5,12 +5,13 @@ import { byId, hasDragType, toast } from '../ui/dom';
 import { setTool, ui } from '../ui/toolbar';
 import { addItem, drawItems } from '../items/items';
 import { addText } from '../annotate/text';
-import { bindInk, paintAll } from '../annotate/ink';
+import { paintAll } from '../annotate/ink';
 import { forgetPointer, hideGhost, moveGhost, setPlace } from '../library/carry';
 import { renderLib } from '../library/library';
 import { pageAction, type PageAction } from '../pages/pageActions';
 import type { OpenedFile } from '../platform';
 import { loadPdf } from './pdfjs';
+import { dropView, ensureView, getView, observePages, refreshNear, setPageProxies } from './pageView';
 
 const PAGE_TOOLS: Record<PageAction, [string, string]> = {
   del: ['Delete this page', '<path d="M6 6l12 12M18 6L6 18"/>'],
@@ -20,15 +21,13 @@ const PAGE_TOOLS: Record<PageAction, [string, string]> = {
 };
 const PAGE_TOOL_ORDER: PageAction[] = ['del', 'up', 'down', 'rot'];
 
-// Bumped on every full re-render so an older, slower render stops instead of mixing pages.
-let renderGen = 0;
-
-export const pageEl = (p: number): HTMLElement | null =>
-  document.querySelector<HTMLElement>(`.pg[data-i="${p}"]`);
+export const pageEl = (p: number): HTMLElement | null => getView(p)?.el ?? null;
 
 export async function openDocument(file: OpenedFile): Promise<void> {
   try {
     const pdf = await loadPdf(file.bytes.slice());
+    // Page sizes are needed up front so every page gets a placeholder of the right size.
+    const proxies = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
     const old = S.pdf;
     S.bytes = file.bytes;
     S.name = file.name || 'document.pdf';
@@ -40,7 +39,10 @@ export async function openDocument(file: OpenedFile): Promise<void> {
     S.pages = [];
     S.pord = [...Array(pdf.numPages).keys()];
     S.prot = S.pord.map(() => 0);
+    setPageProxies(proxies);
     if (old) void old.loadingTask.destroy();
+    byId('pages').replaceChildren();
+    observePages();
     await renderDocument();
     renderLib();
     commit();
@@ -51,97 +53,95 @@ export async function openDocument(file: OpenedFile): Promise<void> {
   }
 }
 
-/** Renders one page into a new page element, replacing `old` or appending to `box`. */
-async function renderPage(
-  p: number,
-  box: HTMLElement | null,
-  old: HTMLElement | null,
-  gen: number,
-): Promise<HTMLElement | null> {
-  const pdf = S.pdf;
-  if (!pdf) return null;
-  const dpr = window.devicePixelRatio || 1;
-  const page = await pdf.getPage(p + 1);
-  if (gen !== renderGen) return null;
-  const rot = (page.rotate + (S.prot[p] ?? 0)) % 360;
-  const vp = page.getViewport({ scale: S.scale, rotation: rot });
-  const base = page.getViewport({ scale: 1, rotation: rot });
+function buildPageShell(p: number): HTMLElement {
   const w = document.createElement('div');
   w.className = 'pg';
   w.dataset.i = String(p);
-  w.style.width = `${vp.width}px`;
-  w.style.height = `${vp.height}px`;
-  const makeCanvas = () => {
-    const c = document.createElement('canvas');
-    c.width = Math.floor(vp.width * dpr);
-    c.height = Math.floor(vp.height * dpr);
-    c.style.width = `${vp.width}px`;
-    c.style.height = `${vp.height}px`;
-    return c;
-  };
-  const c = makeCanvas();
-  const ink = makeCanvas();
-  ink.className = 'ink';
   w.innerHTML = `<span class="pn"></span><div class="ptools"><div class="pin">${PAGE_TOOL_ORDER.map(
     (k) =>
       `<button data-a="${k}" title="${PAGE_TOOLS[k][0]}" aria-label="${PAGE_TOOLS[k][0]}"><svg viewBox="0 0 24 24">${PAGE_TOOLS[k][1]}</svg></button>`,
   ).join('')}</div></div>`;
-  w.append(c, ink);
   w.querySelector<HTMLElement>('.ptools')!.onclick = (e) => {
     e.stopPropagation();
     const bt = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (bt && !bt.disabled) void pageAction(bt.dataset.a as PageAction, p);
   };
-  S.pages[p] = { w: base.width, h: base.height };
-  if (old) old.replaceWith(w);
-  else box?.appendChild(w);
   bindPage(w, p);
-  await page.render({
-    canvas: c,
-    viewport: vp,
-    transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : undefined,
-  }).promise;
   return w;
 }
 
+/**
+ * Lays out every page in display order as a placeholder of the right size. Pages near the viewport are
+ * rendered by the observers in pageView.ts; existing pages keep their canvases where possible.
+ */
 export async function renderDocument(): Promise<void> {
-  const gen = ++renderGen;
+  if (!S.pdf) return;
   const box = byId('pages');
-  box.innerHTML = '';
-  let first = true;
+  const keep = new Set(S.pord);
+  for (const el of [...box.children]) {
+    const i = (el as HTMLElement).dataset.i;
+    if (i === undefined) el.remove();
+    else if (!keep.has(Number(i))) dropView(Number(i));
+  }
+  // Move only the elements that are out of place, so unchanged pages keep their canvases and scroll position.
+  let prev: Element | null = null;
   for (const p of S.pord) {
-    const el = await renderPage(p, box, null, gen);
-    if (!el || gen !== renderGen) return;
-    if (first) {
-      first = false;
-      drawItems();
-      updatePageUi();
-    }
+    const v = ensureView(p, buildPageShell);
+    const want: Element | null = prev ? prev.nextElementSibling : box.firstElementChild;
+    if (want !== v.el) box.insertBefore(v.el, want);
+    prev = v.el;
   }
   drawItems();
   paintAll();
   updatePageUi();
+  refreshNear();
 }
 
-/** Re-renders a single page in place, e.g. after it was rotated. */
+/** Updates a page after its rotation changed. */
 export async function rerenderPage(p: number): Promise<void> {
-  const el = pageEl(p);
-  if (el) await renderPage(p, null, el, renderGen);
+  if (!S.pdf) return;
+  ensureView(p, buildPageShell);
+  refreshNear();
+}
+
+export function removePage(p: number): void {
+  dropView(p);
+}
+
+/** The page at the top of the visible area and how far down it is scrolled (0..1). */
+function scrollAnchor(): { el: HTMLElement; frac: number; top: number } | null {
+  const top = byId('main').querySelector('.bar')!.getBoundingClientRect().bottom;
+  for (const p of S.pord) {
+    const el = pageEl(p);
+    if (!el) continue;
+    const r = el.getBoundingClientRect();
+    if (r.bottom > top) return { el, frac: r.height ? (top - r.top) / r.height : 0, top };
+  }
+  return null;
 }
 
 export function zoom(factor: number): void {
   S.scale = clamp(+(S.scale * factor).toFixed(2), 0.5, 3);
-  if (S.pdf) void renderDocument();
-  else ui();
+  if (!S.pdf) {
+    ui();
+    return;
+  }
+  const anchor = scrollAnchor();
+  void renderDocument();
+  // Keep the same part of the same page at the top of the view.
+  if (anchor) {
+    const r = anchor.el.getBoundingClientRect();
+    byId('main').scrollTop += r.top + anchor.frac * r.height - anchor.top;
+  }
 }
 
 /** Puts the page tools inside the page edge when there is no room beside it. */
 export function fitPageTools(): void {
   const mr = byId('main').getBoundingClientRect();
-  document.querySelectorAll<HTMLElement>('.pg').forEach((el) => {
-    const r = el.getBoundingClientRect();
-    el.classList.toggle('tin', r.right + 56 > mr.right - 12);
-  });
+  const els = [...document.querySelectorAll<HTMLElement>('.pg')];
+  // Read every position first, then write, to avoid a layout per page.
+  const tuck = els.map((el) => el.getBoundingClientRect().right + 56 > mr.right - 12);
+  els.forEach((el, i) => el.classList.toggle('tin', tuck[i]!));
 }
 
 export function updatePageUi(): void {
@@ -208,5 +208,15 @@ function bindPage(w: HTMLElement, pi: number): void {
       drawItems();
     }
   };
-  bindInk(w.querySelector<HTMLCanvasElement>('.ink')!, pi, toPage);
+}
+
+export function initViewer(): void {
+  addEventListener('resize', fitPageTools);
+  // The scroll container changes at the narrow-screen breakpoint, so the observers must follow it.
+  matchMedia('(max-width:760px)').addEventListener('change', () => {
+    if (S.pdf) {
+      observePages();
+      refreshNear();
+    }
+  });
 }

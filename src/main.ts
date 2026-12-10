@@ -16,7 +16,7 @@ import { initKeyboard } from './items/keyboard';
 import { initDragDrop } from './ui/dragdrop';
 import { initLibrary, initLibraryUi, renderLib } from './library/library';
 import { drawItems } from './items/items';
-import { fitPageTools, openDocument } from './viewer/viewer';
+import { initViewer, openDocument } from './viewer/viewer';
 
 const platform = createWebPlatform();
 setPlatform(platform);
@@ -27,7 +27,7 @@ initToolbar();
 initKeyboard();
 initDragDrop();
 initLibraryUi();
-addEventListener('resize', fitPageTools);
+initViewer();
 renderLib();
 void initLibrary();
 // Text boxes are measured on screen, so measure again once web fonts have loaded.

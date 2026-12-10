@@ -5,7 +5,7 @@ import { toast } from '../ui/dom';
 import { ui } from '../ui/toolbar';
 import { drawItems, itemSize } from '../items/items';
 import { paintPage } from '../annotate/ink';
-import { pageEl, rerenderPage, updatePageUi } from '../viewer/viewer';
+import { pageEl, removePage, rerenderPage, updatePageUi } from '../viewer/viewer';
 
 export type PageAction = 'del' | 'up' | 'down' | 'rot';
 
@@ -13,7 +13,7 @@ export function deletePage(p: number): void {
   const i = S.pord.indexOf(p);
   if (i < 0 || S.pord.length <= 1) return;
   S.pord.splice(i, 1);
-  pageEl(p)?.remove();
+  removePage(p);
   if (selectedItem()?.p === p) S.sel = null;
   updatePageUi();
   ui();
