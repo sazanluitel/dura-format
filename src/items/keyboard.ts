@@ -1,3 +1,4 @@
+import { hasDocument } from '../document/sources';
 import { S, selectedItem, type Tool } from '../state';
 import { commitSoon, redo, undo } from '../actions';
 import { deleteItem, drawItems, setRotation } from './items';
@@ -80,7 +81,7 @@ function onKeyDown(e: KeyboardEvent): void {
     }
   }
   const tool = TOOL_KEYS[k];
-  if (tool && S.pdf) setTool(tool);
+  if (tool && hasDocument()) setTool(tool);
 }
 
 export function initKeyboard(): void {

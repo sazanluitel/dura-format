@@ -1,22 +1,27 @@
 import type { OpenedFile, Platform } from './index';
 
-function pickPdf(): Promise<OpenedFile | null> {
+const readFile = async (f: File): Promise<OpenedFile> => ({
+  name: f.name,
+  bytes: new Uint8Array(await f.arrayBuffer()),
+});
+
+/** Resolves the picked files in the order the browser lists them, or an empty list on cancel. */
+function pickPdfs(multiple: boolean): Promise<OpenedFile[]> {
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'application/pdf';
+    input.multiple = multiple;
     input.hidden = true;
     document.body.appendChild(input);
     const finish = () => input.remove();
     input.addEventListener(
       'change',
       () => {
-        const f = input.files?.[0];
+        const files = [...(input.files ?? [])];
         finish();
-        if (!f) return resolve(null);
-        f.arrayBuffer().then(
-          (buf) => resolve({ name: f.name, bytes: new Uint8Array(buf) }),
-          (err: unknown) => reject(err instanceof Error ? err : new Error(String(err))),
+        Promise.all(files.map(readFile)).then(resolve, (err: unknown) =>
+          reject(err instanceof Error ? err : new Error(String(err))),
         );
       },
       { once: true },
@@ -25,7 +30,7 @@ function pickPdf(): Promise<OpenedFile | null> {
       'cancel',
       () => {
         finish();
-        resolve(null);
+        resolve([]);
       },
       { once: true },
     );
@@ -46,7 +51,8 @@ function download(bytes: Uint8Array, name: string): void {
 
 export function createWebPlatform(): Platform {
   return {
-    openPdf: pickPdf,
+    openPdf: async () => (await pickPdfs(false))[0] ?? null,
+    openPdfs: () => pickPdfs(true),
     // PWA "Open with" file handling is added in Phase 3.
     onExternalOpen: () => {},
     saveCopy: async (bytes, name) => download(bytes, name),

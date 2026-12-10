@@ -19,8 +19,9 @@ import {
   observePages,
   refreshNear,
   scheduleRefresh,
-  setPageProxies,
+  resetViews,
 } from './pageView';
+import { addSource, clearSources, hasDocument, type Source } from '../document/sources';
 
 const PAGE_TOOLS: Record<PageAction, [string, string]> = {
   del: ['Delete this page', '<path d="M6 6l12 12M18 6L6 18"/>'],
@@ -37,7 +38,7 @@ const SKELETON = `<div class="sk" aria-hidden="true">${'<i></i>'.repeat(8)}</div
 /** Shows two placeholder pages while the first PDF loads; returns a function that undoes it. */
 function showOpening(): () => void {
   const box = byId('pages');
-  if (S.pdf) return () => {}; // keep the current document visible until the new one is ready
+  if (hasDocument()) return () => {}; // keep the current document visible until the new one is ready
   const before = [...box.childNodes];
   const ghost = () => {
     const el = document.createElement('div');
@@ -55,37 +56,101 @@ function showOpening(): () => void {
   };
 }
 
-export async function openDocument(file: OpenedFile): Promise<void> {
-  const restore = showOpening();
+type LoadedFile = Omit<Source, 'id'>;
+
+async function loadFile(file: OpenedFile): Promise<LoadedFile> {
+  const pdf = await loadPdf(file.bytes.slice());
   try {
-    const pdf = await loadPdf(file.bytes.slice());
     // Page sizes are needed up front so every page gets a placeholder of the right size.
     const proxies = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
-    const old = S.pdf;
-    S.bytes = file.bytes;
-    S.name = file.name || 'document.pdf';
-    S.pdf = pdf;
+    return { name: file.name || 'document.pdf', bytes: file.bytes, pdf, proxies };
+  } catch (e) {
+    void pdf.loadingTask.destroy();
+    throw e;
+  }
+}
+
+/** Loads every file, or none: if one fails, the ones already loaded are closed again. */
+async function loadFiles(files: OpenedFile[]): Promise<LoadedFile[]> {
+  const loaded: LoadedFile[] = [];
+  for (const f of files) {
+    try {
+      loaded.push(await loadFile(f));
+    } catch (e) {
+      for (const l of loaded) void l.pdf.loadingTask.destroy();
+      throw new OpenError(f.name, e);
+    }
+  }
+  return loaded;
+}
+
+class OpenError extends Error {
+  constructor(
+    readonly fileName: string,
+    cause: unknown,
+  ) {
+    super(`Could not open ${fileName}`, { cause });
+  }
+}
+
+const pagesLabel = (n: number): string => `${n} page${n === 1 ? '' : 's'}`;
+
+export function openDocument(file: OpenedFile): Promise<void> {
+  return openDocuments([file]);
+}
+
+/**
+ * Opens one or more PDFs as a single document, pages in file order. With `append` and a document already
+ * open, the pages are added at the end of it instead (one undo step).
+ */
+export async function openDocuments(files: OpenedFile[], opts: { append?: boolean } = {}): Promise<void> {
+  if (!files.length) return;
+  const append = !!opts.append && hasDocument();
+  const restore = append ? () => {} : showOpening();
+  try {
+    const loaded = await loadFiles(files);
+    const total = loaded.reduce((n, l) => n + l.proxies.length, 0);
+    if (append) {
+      for (const l of loaded) {
+        const keys = addSource(l);
+        S.pord.push(...keys);
+        for (const p of keys) S.prot[p] = 0;
+      }
+      await renderDocument();
+      commit();
+      toast(`Added ${pagesLabel(total)}`);
+      return;
+    }
+    const old = clearSources();
+    S.pages = [];
+    S.pord = [];
+    S.prot = [];
+    for (const l of loaded) S.pord.push(...addSource(l));
+    for (const p of S.pord) S.prot[p] = 0;
+    S.name = loaded[0]!.name;
     S.items = [];
     S.strokes = [];
     S.sel = null;
     history.reset();
-    S.pages = [];
-    S.pord = [...Array(pdf.numPages).keys()];
-    S.prot = S.pord.map(() => 0);
-    setPageProxies(proxies);
-    if (old) void old.loadingTask.destroy();
+    resetViews();
+    for (const o of old) void o.pdf.loadingTask.destroy();
     byId('pages').replaceChildren();
     observePages();
     await renderDocument();
     renderLib();
     commit();
-    toast(`Opened ${pdf.numPages} page${pdf.numPages > 1 ? 's' : ''}`);
+    toast(
+      files.length > 1
+        ? `Opened ${pagesLabel(total)} from ${files.length} files`
+        : `Opened ${pagesLabel(total)}`,
+    );
   } catch (e) {
     console.error(e);
     restore();
-    toast('Could not open this PDF');
+    toast(e instanceof OpenError && files.length > 1 ? e.message : 'Could not open this PDF');
+  } finally {
+    byId('pages').removeAttribute('aria-busy');
   }
-  byId('pages').removeAttribute('aria-busy');
 }
 
 function buildPageShell(p: number): HTMLElement {
@@ -110,7 +175,7 @@ function buildPageShell(p: number): HTMLElement {
  * rendered by the observers in pageView.ts; existing pages keep their canvases where possible.
  */
 export async function renderDocument(opts: { deferRender?: boolean } = {}): Promise<void> {
-  if (!S.pdf) return;
+  if (!hasDocument()) return;
   const box = byId('pages');
   const keep = new Set(S.pord);
   for (const el of [...box.children]) {
@@ -135,7 +200,7 @@ export async function renderDocument(opts: { deferRender?: boolean } = {}): Prom
 
 /** Updates a page after its rotation changed. */
 export async function rerenderPage(p: number): Promise<void> {
-  if (!S.pdf) return;
+  if (!hasDocument()) return;
   ensureView(p, buildPageShell);
   refreshNear();
 }
@@ -178,7 +243,7 @@ export function zoomTo(scale: number, at?: { x: number; y: number }, continuous 
   const next = clampScale(scale);
   if (next === S.scale) return;
   S.scale = next;
-  if (!S.pdf) {
+  if (!hasDocument()) {
     ui();
     return;
   }
@@ -280,7 +345,7 @@ export function initViewer(): void {
   addEventListener('resize', fitPageTools);
   // The scroll container changes at the narrow-screen breakpoint, so the observers must follow it.
   matchMedia('(max-width:760px)').addEventListener('change', () => {
-    if (S.pdf) {
+    if (hasDocument()) {
       observePages();
       refreshNear();
     }

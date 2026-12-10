@@ -1,3 +1,4 @@
+import { hasDocument } from '../document/sources';
 import { MAX_SCALE, MIN_SCALE, S } from '../state';
 import { byId } from './dom';
 import { pageAtY, viewTop, zoom, zoomTo } from '../viewer/viewer';
@@ -7,7 +8,7 @@ import { formatZoom, parseZoomInput, wheelFactor } from '../viewer/zoomMath';
 export function updatePageInfo(): void {
   const info = byId('pgInfo');
   const n = S.pord.length;
-  if (!S.pdf || !n) {
+  if (!hasDocument() || !n) {
     info.textContent = '';
     return;
   }
@@ -62,7 +63,7 @@ function initWheelZoom(): void {
       if (!e.ctrlKey) return;
       // Over the document this replaces the browser's own page zoom.
       e.preventDefault();
-      if (!S.pdf) return;
+      if (!hasDocument()) return;
       const now = performance.now();
       if (now - lastWheel > 300) target = S.scale;
       lastWheel = now;

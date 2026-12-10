@@ -1,3 +1,4 @@
+import { hasDocument } from '../document/sources';
 import { COLORS, S, isDrawTool, selectedItem, type FontKey, type TextItem, type Tool } from '../state';
 import { clamp } from '../geometry';
 import { commit, history, redo, undo } from '../actions';
@@ -9,7 +10,7 @@ import { setPlace } from '../library/carry';
 import { renderLib } from '../library/library';
 import { openDocument } from '../viewer/viewer';
 import { updateZoomField } from './statusbar';
-import { buildSignedPdf, signedFileName } from '../export/exportPdf';
+import { buildPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 
 const UNIT_KEY = 'ss-unit';
@@ -32,7 +33,7 @@ export function ui(): void {
   const it = selectedItem();
   const txt = it?.kind === 'text' ? it : null;
   byId('cnt').textContent = '';
-  byId<HTMLButtonElement>('bSave').disabled = !S.pdf;
+  byId<HTMLButtonElement>('bSave').disabled = !hasDocument();
   byId<HTMLButtonElement>('bClear').disabled = !n;
   byId<HTMLButtonElement>('bUndo').disabled = !history.canUndo;
   byId<HTMLButtonElement>('bRedo').disabled = !history.canRedo;
@@ -115,7 +116,7 @@ async function save(): Promise<void> {
   b.disabled = true;
   b.textContent = 'Saving…';
   try {
-    const out = await buildSignedPdf();
+    const out = await buildPdf();
     const name = signedFileName(S.name);
     await platform().saveCopy(out, name);
     toast(`Saved a signed copy: ${name}`);

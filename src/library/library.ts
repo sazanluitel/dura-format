@@ -1,3 +1,4 @@
+import { hasDocument } from '../document/sources';
 import { S, type Asset } from '../state';
 import { defaultAssetSize, fitPreview, fromDisplayUnit, toDisplayUnit, unitFactor } from '../geometry';
 import { commit } from '../actions';
@@ -112,7 +113,7 @@ export function renderLib(): void {
       deleteAsset(id);
     };
     el.ondragstart = (ev) => {
-      if (!a.out || !S.pdf || !ev.dataTransfer) {
+      if (!a.out || !hasDocument() || !ev.dataTransfer) {
         ev.preventDefault();
         return;
       }
@@ -147,7 +148,7 @@ export function addFiles(files: FileList | File[]): void {
   }
   S.edit = last;
   // A single upload while a PDF is open becomes active once it has loaded.
-  S.pendingPlace = imgs.length === 1 && S.pdf ? last : null;
+  S.pendingPlace = imgs.length === 1 && hasDocument() ? last : null;
   renderLib();
 }
 

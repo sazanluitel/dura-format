@@ -7,6 +7,8 @@ export interface OpenedFile {
 export interface Platform {
   /** Shows a file picker. Resolves null if the user cancels. */
   openPdf(): Promise<OpenedFile | null>;
+  /** Shows a file picker that allows several PDFs. Resolves an empty list if the user cancels. */
+  openPdfs(): Promise<OpenedFile[]>;
   /** A PDF opened by the operating system ("Open with", double-click). */
   onExternalOpen(cb: (f: OpenedFile) => void): void;
   /** Save always writes a new file; the original PDF is never overwritten. */

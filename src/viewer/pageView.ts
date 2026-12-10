@@ -1,4 +1,5 @@
-import { RenderingCancelledException, type PDFPageProxy, type RenderTask } from 'pdfjs-dist';
+import { RenderingCancelledException, type RenderTask } from 'pdfjs-dist';
+import { proxyOf } from '../document/sources';
 import { S, type PageSize } from '../state';
 import { byId } from '../ui/dom';
 import { bindInk, paintPage } from '../annotate/ink';
@@ -26,23 +27,24 @@ export interface PageView {
 const NEAR_MARGIN = '100% 0px';
 const FAR_MARGIN = '300% 0px';
 
-let proxies: PDFPageProxy[] = [];
 const views = new Map<number, PageView>();
 const near = new Set<number>();
 let nearObserver: IntersectionObserver | null = null;
 let farObserver: IntersectionObserver | null = null;
-export function setPageProxies(list: PDFPageProxy[]): void {
+/** Frees every page view; used when a different document is opened. */
+export function resetViews(): void {
   for (const p of [...views.keys()]) dropView(p);
-  proxies = list;
 }
 
 export const getView = (p: number): PageView | undefined => views.get(p);
 
-const totalRotation = (p: number): number => ((proxies[p]?.rotate ?? 0) + (S.prot[p] ?? 0)) % 360;
+const totalRotation = (p: number): number => ((proxyOf(p)?.rotate ?? 0) + (S.prot[p] ?? 0)) % 360;
 
 /** Displayed size of a page in points at zoom 1. */
 function baseSize(p: number, rot: number): PageSize {
-  const vp = proxies[p]!.getViewport({ scale: 1, rotation: rot });
+  const page = proxyOf(p);
+  if (!page) throw new Error(`Page ${p + 1} is not part of the open document`);
+  const vp = page.getViewport({ scale: 1, rotation: rot });
   return { w: vp.width, h: vp.height };
 }
 
@@ -108,7 +110,7 @@ export function release(v: PageView): void {
   v.canvas = v.ink = null;
   v.renderedScale = 0;
   v.el.classList.remove('ready');
-  proxies[v.p]?.cleanup();
+  proxyOf(v.p)?.cleanup();
 }
 
 function makeCanvas(w: number, h: number, dpr: number): HTMLCanvasElement {
@@ -131,7 +133,7 @@ const pagePoint =
 export async function renderView(v: PageView): Promise<void> {
   const scale = S.scale;
   if (v.renderedScale === scale || v.pendingScale === scale) return;
-  const page = proxies[v.p];
+  const page = proxyOf(v.p);
   if (!page) return;
   v.task?.cancel();
   const dpr = window.devicePixelRatio || 1;

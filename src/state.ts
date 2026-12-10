@@ -1,5 +1,3 @@
-import type { PDFDocumentProxy } from 'pdfjs-dist';
-
 export type Unit = 'mm' | 'cm';
 export type DrawTool = 'pen' | 'hl' | 'line' | 'arrow' | 'rect' | 'eraser';
 export type Tool = 'select' | 'text' | DrawTool;
@@ -72,10 +70,9 @@ export interface PageSize {
 }
 
 export interface AppState {
-  pdf: PDFDocumentProxy | null;
-  bytes: Uint8Array | null;
+  /** File name of the first opened PDF; saved files are named after it. */
   name: string;
-  /** Indexed by original page index. */
+  /** Indexed by page key (see document/sources.ts). */
   pages: PageSize[];
   scale: number;
   items: Item[];
@@ -98,15 +95,13 @@ export interface AppState {
   editing: number | null;
   a: Record<string, Asset>;
   order: string[];
-  /** Display order of pages, as original indices. Deleted pages are only removed from here. */
+  /** Display order of pages, as page keys. Deleted pages are only removed from here. */
   pord: number[];
-  /** Rotation added by the user per original page: 0, 90, 180 or 270. */
+  /** Rotation added by the user per page key: 0, 90, 180 or 270. */
   prot: number[];
 }
 
 export const S: AppState = {
-  pdf: null,
-  bytes: null,
   name: 'document.pdf',
   pages: [],
   scale: DEFAULT_SCALE,
