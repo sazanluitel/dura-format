@@ -1,6 +1,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+mod default_app;
+
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_fs::FsExt;
 
@@ -29,7 +31,11 @@ where
             } else {
                 PathBuf::from(arg)
             };
-            let path = if path.is_relative() { cwd.join(path) } else { path };
+            let path = if path.is_relative() {
+                cwd.join(path)
+            } else {
+                path
+            };
             let is_pdf = path
                 .extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
@@ -64,6 +70,46 @@ fn hand_over(app: &AppHandle, files: Vec<PathBuf>) {
     }
 }
 
+/// Preferred window size, in logical pixels, before it is fitted to the screen.
+const PREFERRED: (f64, f64) = (1280.0, 820.0);
+
+/// A window size that fits a work area (the screen minus the taskbar): the preferred size, but never more
+/// than 90% of the width or 88% of the height, so the app opens as a normal window, never full screen.
+fn fit_size(work_w: f64, work_h: f64) -> (f64, f64) {
+    (
+        PREFERRED.0.min(work_w * 0.90).floor(),
+        PREFERRED.1.min(work_h * 0.88).floor(),
+    )
+}
+
+/// Sizes the main window for the screen it opens on, centres it in the work area and shows it. The window
+/// starts hidden (tauri.conf.json), so it never flashes at the wrong size.
+fn show_main_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if let Ok(Some(monitor)) = window
+        .current_monitor()
+        .or_else(|_| window.primary_monitor())
+    {
+        let scale = monitor.scale_factor();
+        let work = monitor.work_area();
+        let (w, h) = fit_size(
+            f64::from(work.size.width) / scale,
+            f64::from(work.size.height) / scale,
+        );
+        let _ = window.set_size(tauri::LogicalSize::new(w, h));
+        let x = f64::from(work.position.x) + (f64::from(work.size.width) - w * scale) / 2.0;
+        let y = f64::from(work.position.y) + (f64::from(work.size.height) - h * scale) / 2.0;
+        let _ = window.set_position(tauri::PhysicalPosition::new(
+            x.round() as i32,
+            y.round() as i32,
+        ));
+    }
+    let _ = window.show();
+    let _ = window.set_focus();
+}
+
 /// Called by the page at start-up and on every "open-files" event.
 #[tauri::command]
 fn take_opened_files(pending: State<'_, Pending>) -> Vec<String> {
@@ -94,8 +140,13 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(Pending::default())
-        .invoke_handler(tauri::generate_handler![take_opened_files])
+        .invoke_handler(tauri::generate_handler![
+            take_opened_files,
+            default_app::pdf_default_status,
+            default_app::open_default_apps_settings
+        ])
         .setup(|app| {
+            show_main_window(app.handle());
             // Windows and Linux pass the file on the command line of the first launch.
             #[cfg(any(windows, target_os = "linux"))]
             {
@@ -112,7 +163,10 @@ pub fn run() {
         // macOS sends files as an event instead, both at launch and while running.
         #[cfg(target_os = "macos")]
         if let tauri::RunEvent::Opened { urls } = _event {
-            let files = urls.into_iter().filter_map(|u| u.to_file_path().ok()).collect();
+            let files = urls
+                .into_iter()
+                .filter_map(|u| u.to_file_path().ok())
+                .collect();
             hand_over(_app, files);
         }
     });
@@ -120,7 +174,18 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::pdf_args;
+    use super::{fit_size, pdf_args};
+
+    #[test]
+    fn window_fits_the_screen_and_is_never_full_screen() {
+        // Full HD at 100%: the preferred size.
+        assert_eq!(fit_size(1920.0, 1032.0), (1280.0, 820.0));
+        // A small laptop (1366x768 at 125%): fitted inside, with room around it.
+        let (w, h) = fit_size(1093.0, 576.0);
+        assert!(w < 1093.0 && h < 576.0);
+        assert_eq!((w, h), (983.0, 506.0));
+    }
+
     use std::fs;
 
     #[test]

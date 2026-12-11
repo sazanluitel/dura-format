@@ -1481,12 +1481,18 @@ main:not(.grid) .go {
   height: 34px;
   padding: 0 16px;
 }
-/* Update notice: bottom-right, above the bottom bar, until the user restarts or closes it. */
-#update {
+/* Notices (new version, default PDF app): bottom-right, above the bottom bar, until acted on. */
+#notices {
   position: fixed;
   right: 16px;
   bottom: 52px;
   z-index: 61;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.notice {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1497,16 +1503,16 @@ main:not(.grid) .go {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
   font-size: 13px;
 }
-#update[hidden] {
+.notice[hidden] {
   display: none;
 }
-#update .primary {
+.notice button {
   height: 30px;
   padding: 0 12px;
 }
-#update .ib {
+.notice .ib {
   width: 30px;
-  height: 30px;
+  padding: 0;
   border-color: transparent;
 }
 #toast {

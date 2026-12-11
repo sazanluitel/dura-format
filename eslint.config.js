@@ -30,9 +30,16 @@ export default tseslint.config(
   },
   {
     // Code inside page.evaluate() runs in the app's page.
-    files: ['tests/desktop/**'],
+    files: ['tests/desktop/**', 'scripts/make-icons.mjs'],
     languageOptions: {
-      globals: { window: 'readonly', document: 'readonly', navigator: 'readonly', setTimeout: 'readonly' },
+      globals: {
+        window: 'readonly',
+        document: 'readonly',
+        navigator: 'readonly',
+        setTimeout: 'readonly',
+        Image: 'readonly',
+        screen: 'readonly',
+      },
     },
   },
   {

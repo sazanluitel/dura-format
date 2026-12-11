@@ -58,6 +58,8 @@ test('the manifest makes the app installable and a PDF handler', async ({ page, 
     expect(r.headers()['content-type']).toMatch(/^image\//);
   }
   await expect(page).toHaveTitle('Dura Format');
+  // The default-PDF-app question belongs to the Windows desktop app only.
+  await expect(page.locator('#defaultAsk')).toBeHidden();
 });
 
 test('works offline after the first visit: opens, shows and converts a PDF', async ({ page, context }) => {

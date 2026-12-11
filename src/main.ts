@@ -59,3 +59,4 @@ async function openFromSystem(files: Parameters<typeof openDocuments>[0]): Promi
 // Registered last, so a PDF handed over at launch opens into a fully set-up app.
 platform.onExternalOpen((files) => void openFromSystem(files));
 registerServiceWorker();
+if (isTauri()) void import('./platform/defaultApp').then((m) => m.offerDefaultPdfApp());

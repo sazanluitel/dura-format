@@ -34,6 +34,73 @@ const outputs = [
   ['src-tauri/app-icon.png', 1024, svg({ pad: 0.06 })],
 ];
 
+/** The Windows installer wants BMP pictures: a side panel on the Welcome/Finish pages, a header on the others. */
+const logo = (px) =>
+  `<div style="width:${px}px;height:${px}px">${svg({ pad: 0 }).replace('<svg ', `<svg width="${px}" height="${px}" `)}</div>`;
+const installerImages = [
+  [
+    'src-tauri/installer/sidebar.bmp',
+    164,
+    314,
+    `<div style="width:164px;height:314px;background:${INK};color:#fff;font-family:Segoe UI,Arial,sans-serif;
+       display:flex;flex-direction:column;align-items:center;padding-top:56px;box-sizing:border-box">
+       ${logo(64)}<div style="margin-top:18px;font-size:19px;font-weight:600">Dura Format</div>
+       <div style="margin-top:6px;font-size:11px;opacity:.75;text-align:center;line-height:1.4">Sign, stamp and<br>annotate PDFs</div></div>`,
+  ],
+  [
+    'src-tauri/installer/header.bmp',
+    150,
+    57,
+    `<div style="width:150px;height:57px;background:#fff;display:flex;align-items:center;justify-content:flex-end;
+       padding-right:12px;box-sizing:border-box">${logo(36)}</div>`,
+  ],
+];
+
+/** Pixels of a PNG as RGB rows, decoded by the browser so no image library is needed. */
+async function pngToRgb(page, png, width, height) {
+  const data = await page.evaluate(
+    async ([b64, w, h]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${b64}`;
+      await img.decode();
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0);
+      return Array.from(ctx.getImageData(0, 0, w, h).data);
+    },
+    [png.toString('base64'), width, height],
+  );
+  return Uint8Array.from(data);
+}
+
+/** A 24-bit Windows bitmap (rows bottom-up, BGR, each row padded to 4 bytes). */
+function bmp(width, height, rgba) {
+  const row = Math.ceil((width * 3) / 4) * 4;
+  const size = 54 + row * height;
+  const out = Buffer.alloc(size);
+  out.write('BM', 0, 'ascii');
+  out.writeUInt32LE(size, 2);
+  out.writeUInt32LE(54, 10);
+  out.writeUInt32LE(40, 14);
+  out.writeInt32LE(width, 18);
+  out.writeInt32LE(height, 22);
+  out.writeUInt16LE(1, 26);
+  out.writeUInt16LE(24, 28);
+  out.writeUInt32LE(row * height, 34);
+  for (let y = 0; y < height; y++) {
+    const dst = 54 + (height - 1 - y) * row;
+    for (let x = 0; x < width; x++) {
+      const src = (y * width + x) * 4;
+      out[dst + x * 3] = rgba[src + 2];
+      out[dst + x * 3 + 1] = rgba[src + 1];
+      out[dst + x * 3 + 2] = rgba[src];
+    }
+  }
+  return out;
+}
+
 const browser = await chromium.launch();
 try {
   const page = await browser.newPage();
@@ -49,6 +116,16 @@ try {
     mkdirSync(dirname(join(root, file)), { recursive: true });
     writeFileSync(join(root, file), png);
     console.log(`${file} (${size}px)`);
+  }
+  for (const [file, width, height, html] of installerImages) {
+    await page.setViewportSize({ width, height });
+    await page.setContent(`<style>html,body{margin:0}</style>${html}`);
+    await page.evaluate(() => document.fonts.ready);
+    const png = await page.screenshot({ clip: { x: 0, y: 0, width, height } });
+    const rgb = await pngToRgb(page, png, width, height);
+    mkdirSync(dirname(join(root, file)), { recursive: true });
+    writeFileSync(join(root, file), bmp(width, height, rgb));
+    console.log(`${file} (${width}x${height})`);
   }
 } finally {
   await browser.close();

@@ -14,12 +14,14 @@
       {
         "label": "main",
         "title": "Dura Format",
-        "width": 1400,
-        "height": 900,
-        "minWidth": 900,
-        "minHeight": 600,
+        "width": 1280,
+        "height": 820,
+        "minWidth": 800,
+        "minHeight": 520,
         "center": true,
-        "dragDropEnabled": false
+        "dragDropEnabled": false,
+        "visible": false,
+        "maximized": false
       }
     ],
     "security": {
@@ -67,11 +69,24 @@
     "fileAssociations": [
       {
         "ext": ["pdf"],
-        "name": "PDF Document",
+        "name": "DuraFormat.Document",
         "description": "PDF Document",
         "mimeType": "application/pdf",
         "role": "Editor"
       }
-    ]
+    ],
+    "publisher": "Dura Format",
+    "copyright": "Copyright 2026 Dura Format",
+    "windows": {
+      "nsis": {
+        "installMode": "both",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "installer/header.bmp",
+        "sidebarImage": "installer/sidebar.bmp",
+        "startMenuFolder": "Dura Format",
+        "installerHooks": "installer/hooks.nsh",
+        "displayLanguageSelector": false
+      }
+    }
   }
 }

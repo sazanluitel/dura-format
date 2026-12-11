@@ -345,12 +345,19 @@
         </div>
       </form>
     </dialog>
-    <div id="update" role="status" hidden>
-      <span>A new version of Dura Format is ready.</span>
-      <button id="updateGo" class="primary">Restart</button>
-      <button id="updateLater" class="ib" title="Later" aria-label="Later">
-        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
-      </button>
+    <div id="notices">
+      <div id="update" class="notice" role="status" hidden>
+        <span>A new version of Dura Format is ready.</span>
+        <button id="updateGo" class="primary">Restart</button>
+        <button id="updateLater" class="ib" title="Later" aria-label="Later">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div id="defaultAsk" class="notice" role="status" hidden>
+        <span>Open PDFs with Dura Format? Make it your default PDF app.</span>
+        <button id="defaultGo" class="primary">Set as default</button>
+        <button id="defaultLater">Not now</button>
+      </div>
     </div>
     <div id="drop">Drop a PDF to open, or images to add</div>
     <div id="toast"></div>

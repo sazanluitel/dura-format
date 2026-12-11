@@ -10,7 +10,8 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const exe = join(root, 'src-tauri/target/release/dura-format.exe');
+// DURA_EXE tests an installed copy instead: %LOCALAPPDATA%\Programs\Dura Format\dura-format.exe.
+const exe = process.env.DURA_EXE || join(root, 'src-tauri/target/release/dura-format.exe');
 const fixture = (f) => join(root, 'tests/fixtures', f);
 const PORT = 9339;
 
@@ -26,6 +27,7 @@ async function connect() {
     try {
       return await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
     } catch {
+      // Not listening yet while the app starts; try again shortly.
       await sleep(500);
     }
   }
@@ -49,6 +51,28 @@ try {
     await page.evaluate(() => !navigator.serviceWorker?.controller),
     'no service worker in the desktop app',
   );
+  const win = await page.evaluate(() => ({
+    w: window.outerWidth,
+    h: window.outerHeight,
+    aw: screen.availWidth,
+    ah: screen.availHeight,
+    x: window.screenX - screen.availLeft,
+    y: window.screenY - screen.availTop,
+  }));
+  check(
+    win.w <= win.aw * 0.92 && win.h <= win.ah * 0.92 && win.w >= 780 && win.h >= 500,
+    `opens as a normal window, not full screen (${win.w}x${win.h} on ${win.aw}x${win.ah})`,
+  );
+  check(
+    Math.abs(win.x + win.w / 2 - win.aw / 2) < 40 && Math.abs(win.y + win.h / 2 - win.ah / 2) < 40,
+    `centred on the screen (at ${win.x},${win.y})`,
+  );
+  const pdfDefault = await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('pdf_default_status'));
+  check(['default', 'other'].includes(pdfDefault), `reads the default PDF app (${pdfDefault})`);
+  if (pdfDefault === 'other') {
+    await page.locator('#defaultAsk').waitFor({ state: 'visible', timeout: 5000 });
+    check(true, 'offers to become the default PDF app');
+  }
 
   // Watch for policy violations from a fresh start of the page on (the file above was already taken).
   await page.addInitScript(() => {
