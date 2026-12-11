@@ -66,6 +66,9 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
+    "resources": {
+      "icons/pdf-file.ico": "pdf-file.ico"
+    },
     "fileAssociations": [
       {
         "ext": ["pdf"],

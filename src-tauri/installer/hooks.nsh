@@ -17,6 +17,9 @@
   WriteRegStr SHCTX "${DURA_CAPS}" "ApplicationIcon" "$INSTDIR\${MAINBINARYNAME}.exe,0"
   WriteRegStr SHCTX "${DURA_CAPS}\FileAssociations" ".pdf" "${DURA_PROGID}"
   WriteRegStr SHCTX "Software\RegisteredApplications" "${PRODUCTNAME}" "${DURA_CAPS}"
+  ; Tauri points the file type's icon at the app icon, which makes PDFs look like app shortcuts in
+  ; Explorer. Use a document icon instead; the app icon still marks the app itself.
+  WriteRegStr SHCTX "Software\Classes\${DURA_PROGID}\DefaultIcon" "" "$INSTDIR\pdf-file.ico,0"
   ; Tell Explorer the file associations changed, so the new entries show without signing out.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend

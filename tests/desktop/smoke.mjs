@@ -3,7 +3,7 @@
 // It starts the real dura-format.exe with a PDF (as "Open with" does), connects to its WebView2 through
 // the remote debugging port, and checks the PDF opened, a second launch hands its PDF to the running
 // window, and the page runs under the app's Content-Security-Policy without violations.
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,6 +32,18 @@ async function connect() {
     }
   }
   throw new Error('The app did not open its debugging port');
+}
+
+/** The default value of a registry key, or null when the key is missing. */
+function registryDefault(key) {
+  try {
+    const out = execFileSync('reg', ['query', key, '/ve'], { encoding: 'utf8', windowsHide: true });
+    const match = out.match(/REG_(?:EXPAND_)?SZ\s+(.*)/);
+    return match ? match[1].trim() : null;
+  } catch (err) {
+    console.warn(`reg query ${key} failed: ${err.message.split('\n')[0]}`);
+    return null;
+  }
 }
 
 function check(cond, what) {
@@ -109,6 +121,16 @@ try {
 
   const blocked = await page.evaluate(() => window.__csp);
   check(blocked.length === 0, `no Content-Security-Policy violations ${JSON.stringify(blocked)}`);
+
+  if (process.env.DURA_EXE) {
+    // Only an installed copy has the registry entries; a build-folder exe has none.
+    const icon = registryDefault('HKCU\\Software\\Classes\\DuraFormat.Document\\DefaultIcon');
+    const iconFile = icon?.replace(/,\d+$/, '').replace(/^"|"$/g, '');
+    check(
+      Boolean(iconFile?.toLowerCase().endsWith('pdf-file.ico') && existsSync(iconFile)),
+      `PDF files get the document icon, not the app icon (${icon})`,
+    );
+  }
 } finally {
   await browser?.close().catch(() => {});
   app.kill();

@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { buildIco } from './ico.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const INK = '#111827';
@@ -24,6 +25,38 @@ function svg({ pad = 0, radius = 0.22, full = false } = {}) {
   </g>
 </svg>`;
 }
+
+/**
+ * Icon Explorer shows for PDF files opened by Dura Format: a page with a folded corner and the usual red
+ * "PDF" label, so files still read as PDFs, with the pen mark to show which app opens them. Drawn on a
+ * 32-unit grid; the label text and pen are left out where they would only be blur.
+ */
+function pdfFileSvg(size) {
+  const unit = size / 32;
+  const line = Math.max(1, Math.round(size / 64)) / unit;
+  const half = line / 2;
+  const showPen = size >= 32;
+  const showText = size >= 24;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="${size}" height="${size}" shape-rendering="geometricPrecision">
+  <path d="M${5 + half} ${1 + half}H${20}L${27 - half} ${8}V${31 - half}H${5 + half}Z" fill="#fff" stroke="#6b7280" stroke-width="${line}" stroke-linejoin="round"/>
+  <path d="M20 ${1 + half}V8H${27 - half}" fill="#e5e7eb" stroke="#6b7280" stroke-width="${line}" stroke-linejoin="round"/>
+  ${
+    showPen
+      ? `<g transform="translate(9.5 4.5) scale(0.42)" fill="none" stroke="${INK}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M4 20l4-1 11-11-3-3L5 16z"/><path d="M14 20h6"/></g>`
+      : ''
+  }
+  <rect x="2" y="${showPen ? 17 : 15}" width="22" height="${showPen ? 10 : 12}" rx="1.5" fill="#dc2626"/>
+  ${
+    showText
+      ? `<text x="13" y="${showPen ? 24.9 : 23.8}" text-anchor="middle" fill="#fff" font-family="Segoe UI, Arial, sans-serif"
+     font-weight="700" font-size="${showPen ? 7.6 : 8.6}" letter-spacing="0.2">PDF</text>`
+      : ''
+  }
+</svg>`;
+}
+
+const PDF_FILE_SIZES = [16, 20, 24, 32, 40, 48, 64, 96, 256];
 
 const outputs = [
   ['public/icons/icon-192.png', 192, svg({ pad: 0.04 })],
@@ -127,6 +160,21 @@ try {
     writeFileSync(join(root, file), bmp(width, height, rgb));
     console.log(`${file} (${width}x${height})`);
   }
+  const pdfImages = [];
+  for (const size of PDF_FILE_SIZES) {
+    await page.setViewportSize({ width: size, height: size });
+    await page.setContent(
+      `<style>html,body{margin:0;background:transparent}svg{display:block}</style>${pdfFileSvg(size)}`,
+    );
+    await page.evaluate(() => document.fonts.ready);
+    const png = await page.screenshot({
+      omitBackground: true,
+      clip: { x: 0, y: 0, width: size, height: size },
+    });
+    pdfImages.push({ size, png });
+  }
+  writeFileSync(join(root, 'src-tauri/icons/pdf-file.ico'), buildIco(pdfImages));
+  console.log(`src-tauri/icons/pdf-file.ico (${PDF_FILE_SIZES.join(', ')}px)`);
 } finally {
   await browser.close();
 }
