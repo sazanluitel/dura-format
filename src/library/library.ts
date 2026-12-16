@@ -6,6 +6,7 @@ import { ICONS, byId, hasDragType, toast } from '../ui/dom';
 import { drawItems } from '../items/items';
 import { moveGhost, setPlace } from './carry';
 import { processImage } from './process';
+import { openPanel } from '../ui/shell';
 import {
   memoryImageStore,
   migrateLegacyLibrary,
@@ -156,6 +157,8 @@ export function addFiles(files: FileList | File[]): void {
   }
   S.edit = last;
   renderLib();
+  // New images are only useful if the user can see them, so bring their panel up.
+  openPanel('sign');
 }
 
 export function deleteAsset(id: string): void {

@@ -17,11 +17,14 @@ import { savePagesAsImages, type ImageFormat } from '../convert/pagesToImages';
 import { buildPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 import { markSaved } from '../document/unsaved';
+import { isAnnotateOpen, setAnnotateOpen, syncAnnotate } from './shell';
 
 const UNIT_KEY = 'ss-unit';
 
 export function setTool(t: Tool): void {
   S.tool = t;
+  // Picking a tool (also by keyboard) keeps the annotation tools on screen until the user hides them.
+  if (t !== 'select') setAnnotateOpen(true);
   if (S.place) setPlace(null);
   if (t !== 'select' && S.sel) {
     S.sel = null;
@@ -46,6 +49,11 @@ export function ui(): void {
   byId<HTMLButtonElement>('bRedo').disabled = !history.canRedo;
   byId('selAct').hidden = !it;
   updateViewUi();
+  const docName = hasDocument() ? S.name : 'Dura Format';
+  byId('docName').textContent = docName;
+  byId('docName').title = docName;
+  document.title = hasDocument() ? `${S.name} - Dura Format` : 'Dura Format';
+  syncAnnotate(isAnnotateOpen() || S.tool !== 'select' || !!txt, hasDocument() && viewMode() !== 'grid');
   byId('u-mm').className = S.unit === 'mm' ? 'on' : '';
   byId('u-cm').className = S.unit === 'cm' ? 'on' : '';
   document
@@ -270,6 +278,12 @@ export function initToolbar(): void {
   };
   byId('bOpenEmpty').onclick = () => void openFromPicker();
   byId('bUndo').onclick = undo;
+  byId('rAnnot').onclick = () => {
+    const on = !(isAnnotateOpen() || S.tool !== 'select');
+    setAnnotateOpen(on);
+    if (!on && S.tool !== 'select') setTool('select');
+    else ui();
+  };
   byId('bRedo').onclick = redo;
   byId('bDel').onclick = () => {
     if (S.sel != null) deleteItem(S.sel);

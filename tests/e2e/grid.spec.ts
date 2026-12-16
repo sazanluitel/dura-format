@@ -165,7 +165,7 @@ test('double-clicking a preview opens that page in Single page view', async ({ p
   await expect(page.locator('#grid')).toBeHidden();
   await expect(page.locator('#pgInfo')).toHaveText('Page 7 of 10');
   await expect(page.locator('#zVal')).toHaveValue('130%');
-  await expect(page.locator('#tools')).toBeVisible();
+  await expect(page.locator('#gridAct')).toBeHidden();
 });
 
 test('zoom changes the preview size in Multi page view', async ({ page }) => {

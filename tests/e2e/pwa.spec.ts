@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { fixture, openPdf } from './helpers';
+import { fixture, openPdf, clickTool } from './helpers';
 
 // The production build the pwa project serves (see playwright.config.ts).
 const SW_FILE = 'node_modules/.e2e-dist/sw.js';
@@ -72,7 +72,7 @@ test('works offline after the first visit: opens, shows and converts a PDF', asy
   await expect(page.locator('#docKind')).toHaveText('Text PDF');
   // The Word converter is loaded only when used, so this proves lazily loaded code is cached too.
   const download = page.waitForEvent('download');
-  await page.locator('#tWord').click();
+  await clickTool(page, '#tWord');
   expect((await download).suggestedFilename()).toBe('text-table.docx');
   await expect(page.locator('#update')).toBeHidden();
 });

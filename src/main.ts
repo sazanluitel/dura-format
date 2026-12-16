@@ -8,7 +8,7 @@ import { initKeyboard } from './items/keyboard';
 import { initDragDrop } from './ui/dragdrop';
 import { initLibrary, initLibraryUi, renderLib } from './library/library';
 import { drawItems } from './items/items';
-import { initViewer, openDocuments } from './viewer/viewer';
+import { fitPageTools, initViewer, openDocuments } from './viewer/viewer';
 import { hasDocument } from './document/sources';
 import { hasUnsavedChanges, initUnsavedTracking } from './document/unsaved';
 import { confirmDialog } from './ui/confirm';
@@ -18,12 +18,14 @@ import { initViews } from './organize/view';
 import { initTools } from './organize/tools';
 import { initSaveSelected } from './organize/saveSelected';
 import { initTheme } from './ui/theme';
+import { initShell } from './ui/shell';
 
 // The desktop app runs the same page inside Tauri; only the platform layer differs.
 const platform = isTauri() ? (await import('./platform/tauri')).createTauriPlatform() : createWebPlatform();
 setPlatform(platform);
 
 initTheme();
+initShell(fitPageTools);
 loadUnit();
 initToolbar();
 initKeyboard();

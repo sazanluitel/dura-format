@@ -28,6 +28,12 @@ export async function openPdf(page: Page, file: string, expectedPages: number): 
   await expect(page.locator('#toast')).toContainText(`Opened ${expectedPages} page`);
 }
 
+/** Tool buttons live in the All tools panel, which starts closed. */
+export async function clickTool(page: Page, selector: string): Promise<void> {
+  if (await page.locator('#pnl-tools').isHidden()) await page.locator('#rTools').click();
+  await page.locator(selector).click();
+}
+
 export async function uploadImages(page: Page, files: string[]): Promise<void> {
   await page.setInputFiles('#fImg', files);
   await expect(page.locator('.tile img')).toHaveCount(files.length);

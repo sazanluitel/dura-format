@@ -88,7 +88,7 @@ body {
   background: var(--bg);
   height: 100vh;
   display: grid;
-  grid-template-columns: 280px 1fr;
+  grid-template-columns: auto auto minmax(0, 1fr);
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
 }
@@ -191,43 +191,99 @@ select {
   color: var(--ink);
 }
 
-aside {
+.rail {
+  width: 64px;
   background: var(--panel);
   border-right: 1px solid var(--line);
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
-}
-.brand {
-  padding: 16px 18px;
-  border-bottom: 1px solid var(--line);
-  display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 4px;
+  padding: 12px 0 10px;
+  overflow-y: auto;
 }
-.brand .lg {
-  width: 30px;
-  height: 30px;
-  border-radius: 7px;
+.rail .sp {
+  flex: 1;
+}
+.rail .lg {
+  width: 32px;
+  height: 32px;
+  margin-bottom: 10px;
+  border-radius: 8px;
   background: var(--ink);
   color: var(--on-ink);
   display: grid;
   place-items: center;
+  flex: none;
 }
-.brand .lg svg {
+.rail .lg svg {
   width: 17px;
   height: 17px;
 }
-.brand h1 {
-  font-size: 15px;
-  margin: 0;
-  font-weight: 600;
-  line-height: 1.2;
+.rb {
+  width: 54px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 500;
+  flex: none;
 }
-.brand p {
+.rb:hover:not(:disabled) {
+  background: var(--soft);
+  color: var(--ink);
+}
+.rb.on,
+.rb.on:hover:not(:disabled) {
+  background: var(--accbg);
+  color: var(--acc);
+}
+.rb:disabled {
+  opacity: 0.4;
+}
+.rb svg {
+  width: 20px;
+  height: 20px;
+}
+aside {
+  grid-column: 2;
+  width: 296px;
+  background: var(--panel);
+  border-right: 1px solid var(--line);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.pnl {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.ph {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 10px 12px 18px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+.ph h2 {
   margin: 0;
-  font-size: 12px;
-  color: var(--mute);
+  font-size: 14px;
+  font-weight: 600;
+}
+.pnl > .side {
+  overflow-y: auto;
+  flex: 1;
 }
 .side {
   padding: 16px 18px;
@@ -440,6 +496,7 @@ aside {
 }
 
 main {
+  grid-column: 3;
   overflow: auto;
   position: relative;
   /* Column layout keeps the bottom bar at the bottom even when the document is shorter than the window. */
@@ -463,6 +520,33 @@ main {
 }
 .bar .sp {
   flex: 1;
+}
+.docname {
+  font-weight: 600;
+  font-size: 13.5px;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 6px 0 2px;
+}
+/* Annotation tools get their own row under the main bar, shown only while annotating. */
+.annot {
+  order: 10;
+  flex-basis: 100%;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 8px -14px -8px;
+  padding: 6px 14px;
+  border-top: 1px solid var(--line);
+}
+.annot .sp {
+  flex: 1;
+}
+.docname {
+  flex: 0 1 auto;
 }
 .grp {
   display: inline-flex;
@@ -1406,33 +1490,33 @@ main:not(.grid) .go {
   font-size: 13px;
 }
 /* Tools card and Split dialog */
-.tools {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.tools h2 {
-  font-size: 13.5px;
-  margin: 0;
-  font-weight: 600;
-}
 .tgrid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  gap: 8px;
 }
 .tgrid button {
-  justify-content: flex-start;
+  height: auto;
   min-width: 0;
-  height: 34px;
-  padding: 0 8px;
-  gap: 5px;
-  font-size: 12px;
+  padding: 12px 10px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12.5px;
+  text-align: left;
+  border-radius: 10px;
 }
 .tgrid svg {
   flex: none;
-  width: 15px;
-  height: 15px;
+  width: 30px;
+  height: 30px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--accbg);
+  color: var(--acc);
+}
+.tgrid button:disabled svg {
+  background: var(--soft);
   color: var(--mute);
 }
 .dlg {
@@ -1586,22 +1670,22 @@ main:not(.grid) .go {
   pointer-events: none;
   z-index: 60;
 }
+/* On narrow windows the panel floats over the pages instead of squeezing them. */
 @media (max-width: 760px) {
   body {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr;
-    height: auto;
-    overflow: auto;
+    grid-template-columns: auto minmax(0, 1fr);
   }
   aside {
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: 64px;
+    z-index: 40;
+    width: min(296px, calc(100vw - 72px));
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
   }
   main {
-    overflow: visible;
-  }
-  .foot {
-    display: none;
+    grid-column: 2;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -50,9 +50,12 @@ test('Ctrl+scroll zooms around the mouse pointer and updates the percentage', as
 test('when the page is wider than the window, Ctrl+scroll keeps the point under the pointer', async ({
   page,
 }) => {
-  await page.locator('#zVal').fill('200');
+  // 280%: wide enough to overflow the window now that no sidebar takes width by default.
+  await page.locator('#zVal').fill('280');
   await page.locator('#zVal').press('Enter');
   const main = (await page.locator('#main').boundingBox())!;
+  const pageBox = (await page.locator('.pg[data-i="0"]').boundingBox())!;
+  expect(pageBox.width).toBeGreaterThan(main.width);
   const x = main.x + main.width * 0.7;
   const y = main.y + main.height * 0.5;
   await page.mouse.move(x, y);
@@ -60,7 +63,7 @@ test('when the page is wider than the window, Ctrl+scroll keeps the point under 
   await page.keyboard.down('Control');
   await page.mouse.wheel(0, -100);
   await page.keyboard.up('Control');
-  await expect.poll(() => zoomOf(page)).toBeGreaterThan(2.2);
+  await expect.poll(() => zoomOf(page)).toBeGreaterThan(2.85);
   const [px1, py1] = await pointOnPage(page, 0, x, y);
   expect(Math.abs(px1! - px0!)).toBeLessThan(2);
   expect(Math.abs(py1! - py0!)).toBeLessThan(2);

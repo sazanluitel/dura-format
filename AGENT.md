@@ -48,8 +48,10 @@ The user is an engineer, works on Windows, and is in Nepal. Text input must supp
 - Open a PDF with the button in the empty canvas, by dropping a PDF anywhere on the window, or with the folder icon at the far left of the toolbar (to open another PDF later).
 - All pages render one below another. Each page is labelled **"Page N of M"**.
 - Zoom from 50% to 300% (default 130%).
-- Left sidebar: app name, **Tools** card, **Units** switch (mm / cm, moved below Tools at the user's request), **Images** library, footer "Files stay on this computer".
-- Top toolbar (one row): open, tools, colours, tool options, then on the right: copy-to-all-pages and delete (only when an item is selected), undo, redo, zoom, Clear, **Save**.
+- (2026-12-16, user's request: "like Acrobat Reader, tools hidden until needed") **Layout:** a narrow **rail** on the left (app mark; **Tools**, **Sign**, **Annotate**; **Settings** at the bottom) and the document taking the rest of the window. Nothing else is open at start.
+  - Tools, Sign and Settings each open a **panel** (296 px) beside the rail; clicking the same rail button or the panel's × closes it. Only one panel is open at a time. On windows narrower than 760 px the panel floats over the pages. Panels: **All tools** (the tool tiles, section 3.14), **Sign and stamp** (Units switch and the Images library, section 3.2), **Settings** (Theme, "Files stay on this computer"). Adding images (upload or drop) opens the Sign and stamp panel. `src/ui/shell.ts`.
+  - **Annotate** shows the annotation tools (select, text, pen, highlighter, line, arrow, rectangle, eraser, colours, tool options, Clear) as a **second row** under the top bar; clicking it again hides them and goes back to Select. Choosing a tool by keyboard (T, P, H, ...) or selecting a text box shows the row too. Disabled with no PDF open and in Multi page view.
+- Top bar: the document name on the left; on the right copy-to-all-pages and delete (only when an item is selected), undo, redo, Print, **Save**.
 
 ### 3.2 Image library (signatures, stamps, logos — any image)
 - **Upload multiple images** at once (PNG, JPG, WebP), via the upload area, the **+ Add** button, or by dropping images on the window or the upload area.
@@ -355,7 +357,8 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 - [ ] Phase 5: Polish
 - [ ] Phase 6: App shell and theme
   - [x] Dark theme (2026-12-16). Every UI colour is a variable in `:root` (`src/ui/styles.css`); dark values apply on a dark system (media query, so no flash) or when chosen. **Theme** switch (System / Light / Dark) in the sidebar, stored as `df-theme` (`src/ui/theme.ts`); the browser's theme colour follows. Pages, page previews and image checkerboards stay light (paper). The sidebar switch moves into the Home hub later in this phase.
-  - [ ] Home hub, recent files, View / Edit switch.
+  - [x] Acrobat-style shell (2026-12-16, user's request): rail + closable panels + Annotate row, see section 3.1. This replaces the planned View / Edit switch: viewing is the default, Annotate and Sign are opened when needed.
+  - [ ] Home hub, recent files.
 - [ ] Phase 7: PDF viewer
 - [ ] Phase 8: Image viewer
 - [ ] Phase 9: Image tools

@@ -1,6 +1,16 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { clickPagePoint, fixture, inspect, isRed, openApp, openPdf, save, uploadImages } from './helpers';
+import {
+  clickPagePoint,
+  fixture,
+  inspect,
+  isRed,
+  openApp,
+  openPdf,
+  save,
+  uploadImages,
+  clickTool,
+} from './helpers';
 
 const sizes = (pages: { w: number; h: number }[]) => pages.map((p) => [Math.round(p.w), Math.round(p.h)]);
 
@@ -20,7 +30,7 @@ async function greenJpeg(page: Page): Promise<Buffer> {
 
 async function pickImages(page: Page, files: { name: string; mimeType: string; buffer: Buffer }[]) {
   const chooser = page.waitForEvent('filechooser');
-  await page.locator('#tImages').click();
+  await clickTool(page, '#tImages');
   await (await chooser).setFiles(files);
 }
 

@@ -1,6 +1,16 @@
 import { expect, test, type Download, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
-import { clickPagePoint, fixture, inspect, isRed, openApp, openPdf, save, uploadImages } from './helpers';
+import {
+  clickPagePoint,
+  fixture,
+  inspect,
+  isRed,
+  openApp,
+  openPdf,
+  save,
+  uploadImages,
+  clickTool,
+} from './helpers';
 
 const sizes = (pages: { w: number; h: number }[]) => pages.map((p) => [Math.round(p.w), Math.round(p.h)]);
 const THREE = [
@@ -15,7 +25,7 @@ const LANDSCAPE = [
 
 async function pickFiles(page: Page, button: string, files: string[]): Promise<void> {
   const chooser = page.waitForEvent('filechooser');
-  await page.locator(button).click();
+  await clickTool(page, button);
   const c = await chooser;
   if (files.length > 1) expect(c.isMultiple()).toBe(true);
   await c.setFiles(files);
@@ -95,7 +105,7 @@ test('Merge into an open document adds pages at the end; they can be moved, sign
 
 test('Split every 3 pages saves one file per part', async ({ page }) => {
   await openPdf(page, fixture('ten-pages.pdf'), 10);
-  await page.locator('#tSplit').click();
+  await clickTool(page, '#tSplit');
   await expect(page.locator('#splitDlg')).toBeVisible();
   await expect(page.locator('#splitCount')).toHaveText('This document has 10 pages.');
   await page.locator('#splitN').fill('3');
@@ -118,7 +128,7 @@ test('Split every 3 pages saves one file per part', async ({ page }) => {
 test('Split by ranges follows the current page order and checks the input', async ({ page }) => {
   await openPdf(page, fixture('ten-pages.pdf'), 10);
   await page.locator('.pg[data-i="1"] [data-a="up"]').click();
-  await page.locator('#tSplit').click();
+  await clickTool(page, '#tSplit');
   await page.locator('#splitR').fill('1-2, 11');
   await expect(page.locator('#splitRanges')).toBeChecked();
   await expect(page.locator('#splitInfo')).toHaveText('Pages go from 1 to 10');
@@ -138,7 +148,7 @@ test('Split by ranges follows the current page order and checks the input', asyn
 
 test('Rearrange opens the Multi page view', async ({ page }) => {
   await openPdf(page, fixture('ten-pages.pdf'), 10);
-  await page.locator('#tArrange').click();
+  await clickTool(page, '#tArrange');
   await expect(page.locator('#grid')).toBeVisible();
   await expect(page.locator('#toast')).toContainText('Drag pages');
 });

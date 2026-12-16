@@ -1,11 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { strFromU8, unzipSync } from 'fflate';
-import { fixture, openApp, openPdf } from './helpers';
+import { fixture, openApp, openPdf, clickTool } from './helpers';
 
 async function convert(page: Page, to: 'Word' | 'Excel'): Promise<Record<string, string>> {
   const download = page.waitForEvent('download');
-  await page.locator(to === 'Word' ? '#tWord' : '#tExcel').click();
+  await clickTool(page, to === 'Word' ? '#tWord' : '#tExcel');
   const d = await download;
   expect(d.suggestedFilename()).toBe(`text-table.${to === 'Word' ? 'docx' : 'xlsx'}`);
   const files = unzipSync(new Uint8Array(readFileSync(await d.path())));
@@ -66,7 +66,7 @@ test('in Multi page view only the selected pages are converted', async ({ page }
 
 test('a PDF made of pictures is marked scanned and cannot go to Word or Excel', async ({ page }) => {
   const chooser = page.waitForEvent('filechooser');
-  await page.locator('#tImages').click();
+  await clickTool(page, '#tImages');
   await (await chooser).setFiles(fixture('red.png'));
   await expect(page.locator('#toast')).toContainText('Opened 1 page');
   await expect(page.locator('#docKind')).toHaveText('Scanned PDF');
@@ -80,7 +80,7 @@ test('a PDF made of pictures is marked scanned and cannot go to Word or Excel', 
   await expect(page.locator('#tSplit')).toHaveAttribute('title', 'Needs a PDF with at least 2 pages');
 
   const more = page.waitForEvent('filechooser');
-  await page.locator('#tImages').click();
+  await clickTool(page, '#tImages');
   await (await more).setFiles(fixture('red.png'));
   await expect(page.locator('#tSplit')).toBeEnabled();
   await expect(page.locator('#tArrange')).toBeEnabled();
@@ -93,7 +93,7 @@ test('a text PDF is marked as text; adding a scan makes it partly scanned', asyn
   await expect(page.locator('#tWord')).toBeEnabled();
 
   const chooser = page.waitForEvent('filechooser');
-  await page.locator('#tImages').click();
+  await clickTool(page, '#tImages');
   await (await chooser).setFiles(fixture('red.png'));
   await expect(page.locator('#docKind')).toHaveText('Partly scanned');
   await expect(page.locator('#docKind')).toHaveAttribute('title', /2 of 3 pages have text/);
