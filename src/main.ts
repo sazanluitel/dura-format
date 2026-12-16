@@ -17,11 +17,13 @@ import { initStatusBar } from './ui/statusbar';
 import { initViews } from './organize/view';
 import { initTools } from './organize/tools';
 import { initSaveSelected } from './organize/saveSelected';
+import { initTheme } from './ui/theme';
 
 // The desktop app runs the same page inside Tauri; only the platform layer differs.
 const platform = isTauri() ? (await import('./platform/tauri')).createTauriPlatform() : createWebPlatform();
 setPlatform(platform);
 
+initTheme();
 loadUnit();
 initToolbar();
 initKeyboard();

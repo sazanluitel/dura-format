@@ -9,15 +9,70 @@
 @import '@fontsource/noto-sans-devanagari/700.css';
 
 :root {
+  color-scheme: light;
   --bg: #f3f4f6;
   --panel: #fff;
+  --panel2: #fafafa;
+  --soft: #f3f4f6;
+  --skel: #eceef1;
   --ink: #111827;
+  --ink2: #374151;
+  --ink-hover: #1f2937;
+  --on-ink: #fff;
   --mute: #6b7280;
+  --faint: #9ca3af;
   --line: #e5e7eb;
   --line2: #d1d5db;
   --acc: #2563eb;
   --accbg: #eff4ff;
   --red: #dc2626;
+  --danbg: #fef2f2;
+  --dot-ring: rgba(0, 0, 0, 0.12);
+}
+/* Dark values appear twice: once for "System" on a dark system, once for an explicit Dark choice. Keep both in step. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --bg: #131417;
+    --panel: #1b1c20;
+    --panel2: #202126;
+    --soft: #272930;
+    --skel: #2c2e35;
+    --ink: #e7e8eb;
+    --ink2: #c6c8ce;
+    --ink-hover: #fff;
+    --on-ink: #131417;
+    --mute: #9a9da6;
+    --faint: #6c6f79;
+    --line: #2a2c32;
+    --line2: #3a3d45;
+    --acc: #4f8df7;
+    --accbg: rgba(79, 141, 247, 0.16);
+    --red: #f05252;
+    --danbg: rgba(240, 82, 82, 0.14);
+    --dot-ring: rgba(255, 255, 255, 0.28);
+  }
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #131417;
+  --panel: #1b1c20;
+  --panel2: #202126;
+  --soft: #272930;
+  --skel: #2c2e35;
+  --ink: #e7e8eb;
+  --ink2: #c6c8ce;
+  --ink-hover: #fff;
+  --on-ink: #131417;
+  --mute: #9a9da6;
+  --faint: #6c6f79;
+  --line: #2a2c32;
+  --line2: #3a3d45;
+  --acc: #4f8df7;
+  --accbg: rgba(79, 141, 247, 0.16);
+  --red: #f05252;
+  --danbg: rgba(240, 82, 82, 0.14);
+  --dot-ring: rgba(255, 255, 255, 0.28);
 }
 * {
   box-sizing: border-box;
@@ -59,7 +114,7 @@ button,
   padding: 0 12px;
   border-radius: 6px;
   border: 1px solid var(--line2);
-  background: #fff;
+  background: var(--panel);
   color: var(--ink);
   cursor: pointer;
   display: inline-flex;
@@ -70,7 +125,7 @@ button,
 }
 button:hover:not(:disabled),
 .btn:hover {
-  background: #f9fafb;
+  background: var(--panel2);
 }
 button:focus-visible,
 input:focus-visible,
@@ -84,21 +139,21 @@ button:disabled {
 }
 .primary {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   border-color: var(--ink);
 }
 .primary:hover:not(:disabled) {
-  background: #1f2937;
+  background: var(--ink-hover);
 }
 .ib {
   width: 34px;
   padding: 0;
   border-color: transparent;
   background: transparent;
-  color: #374151;
+  color: var(--ink2);
 }
 .ib:hover:not(:disabled) {
-  background: #f3f4f6;
+  background: var(--soft);
 }
 .ib.sm {
   width: 28px;
@@ -132,7 +187,7 @@ select {
   padding: 0 8px;
   border: 1px solid var(--line2);
   border-radius: 6px;
-  background: #fff;
+  background: var(--panel);
   color: var(--ink);
 }
 
@@ -155,7 +210,7 @@ aside {
   height: 30px;
   border-radius: 7px;
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   display: grid;
   place-items: center;
 }
@@ -193,7 +248,7 @@ aside {
 }
 .seg {
   display: inline-flex;
-  background: #f3f4f6;
+  background: var(--soft);
   border-radius: 7px;
   padding: 2px;
 }
@@ -206,7 +261,7 @@ aside {
   color: var(--mute);
 }
 .seg button.on {
-  background: #fff;
+  background: var(--panel);
   color: var(--ink);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
@@ -252,7 +307,7 @@ aside {
   cursor: pointer;
   border-style: dashed;
   border-color: var(--line2);
-  background: #fafafa;
+  background: var(--panel2);
 }
 .thumb.up:hover {
   background: var(--accbg);
@@ -270,7 +325,7 @@ aside {
   width: 20px;
   height: 20px;
   margin-bottom: 4px;
-  color: #9ca3af;
+  color: var(--faint);
 }
 .thumb b {
   color: var(--ink);
@@ -290,7 +345,7 @@ aside {
   border-radius: 6px;
   height: 34px;
   padding: 0 9px;
-  background: #fff;
+  background: var(--panel);
 }
 .fld input:focus-visible {
   outline: none;
@@ -330,7 +385,7 @@ aside {
   width: 32px;
   height: 18px;
   border-radius: 9px;
-  background: #d1d5db;
+  background: var(--line2);
   position: relative;
   transition: background 0.15s;
   flex: none;
@@ -398,7 +453,7 @@ main {
   left: 0;
   flex: none;
   z-index: 10;
-  background: #fff;
+  background: var(--panel);
   border-bottom: 1px solid var(--line);
   display: flex;
   gap: 4px;
@@ -432,11 +487,11 @@ main {
   padding: 0;
   border-radius: 50%;
   border: 0;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 0 0 1px var(--dot-ring);
 }
 .cols button.on {
   box-shadow:
-    0 0 0 2px #fff,
+    0 0 0 2px var(--panel),
     0 0 0 4px var(--acc);
 }
 .cpk {
@@ -445,12 +500,12 @@ main {
   height: 20px;
   border-radius: 50%;
   background: conic-gradient(#ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  box-shadow: inset 0 0 0 1px var(--dot-ring);
   cursor: pointer;
 }
 .cpk.on {
   box-shadow:
-    0 0 0 2px #fff,
+    0 0 0 2px var(--panel),
     0 0 0 4px var(--acc);
 }
 .cpk input {
@@ -489,7 +544,7 @@ main {
   gap: 4px;
   min-height: 38px;
   padding: 4px 14px;
-  background: #fff;
+  background: var(--panel);
   border-top: 1px solid var(--line);
   font-size: 12.5px;
   color: var(--mute);
@@ -517,7 +572,7 @@ main {
   width: 76px;
   height: 20px;
   border-color: transparent;
-  background: #eceef1;
+  background: var(--skel);
   animation: sk-pulse 1.4s ease-in-out infinite;
 }
 .tgrid button.checking {
@@ -543,7 +598,7 @@ main {
   outline: none;
   border-color: var(--acc);
   box-shadow: 0 0 0 2px var(--accbg);
-  background: #fff;
+  background: var(--panel);
 }
 #cnt {
   font-size: 12.5px;
@@ -580,7 +635,7 @@ main {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 4px;
@@ -593,14 +648,14 @@ main {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #4b5563;
+  color: var(--ink2);
 }
 .ptools button:hover:not(:disabled) {
-  background: #f3f4f6;
+  background: var(--soft);
   color: var(--ink);
 }
 .ptools button[data-a='del']:hover:not(:disabled) {
-  background: #fef2f2;
+  background: var(--danbg);
   color: var(--red);
 }
 .ptools svg {
@@ -657,7 +712,7 @@ main {
   height: 1.4%;
   min-height: 5px;
   border-radius: 3px;
-  background: #eceef1;
+  background: var(--skel);
 }
 .sk i:nth-child(1) {
   width: 46%;
@@ -775,7 +830,7 @@ main {
   height: 24px;
   padding: 0;
   border-radius: 50%;
-  background: #fff;
+  background: var(--panel);
   color: var(--red);
   border: 1px solid var(--line2);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
@@ -868,7 +923,7 @@ main {
   width: 56px;
   height: 56px;
   border-radius: 12px;
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   display: grid;
   place-items: center;
@@ -896,7 +951,7 @@ main {
 .cnt {
   font-size: 12px;
   color: var(--mute);
-  background: #f3f4f6;
+  background: var(--soft);
   border-radius: 10px;
   padding: 0 8px;
   min-width: 22px;
@@ -913,7 +968,7 @@ main {
   border: 1px dashed var(--line2);
   border-radius: 8px;
   padding: 16px 10px;
-  background: #fafafa;
+  background: var(--panel2);
   cursor: pointer;
   text-align: center;
   color: var(--mute);
@@ -930,7 +985,7 @@ main {
 .up svg {
   width: 20px;
   height: 20px;
-  color: #9ca3af;
+  color: var(--faint);
   margin-bottom: 4px;
 }
 .up b {
@@ -988,7 +1043,7 @@ main {
     box-shadow 0.12s;
 }
 .tile:hover {
-  border-color: #9ca3af;
+  border-color: var(--faint);
 }
 .tile img {
   max-width: 100%;
@@ -996,7 +1051,7 @@ main {
   pointer-events: none;
 }
 .tile.ed {
-  border-color: #9ca3af;
+  border-color: var(--faint);
 }
 .tile.act {
   border-color: var(--acc);
@@ -1006,7 +1061,7 @@ main {
 .tile.act.keep {
   box-shadow:
     0 0 0 2px var(--acc),
-    0 0 0 4px #fff,
+    0 0 0 4px var(--panel),
     0 0 0 6px var(--acc);
 }
 .tile .del {
@@ -1018,7 +1073,7 @@ main {
   height: 18px;
   padding: 0;
   border-radius: 50%;
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line2);
   color: var(--mute);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
@@ -1061,7 +1116,7 @@ main {
   border: 1px solid var(--line);
   border-radius: 8px;
   padding: 8px;
-  background: #fafafa;
+  background: var(--panel2);
 }
 .spv {
   width: 68px;
@@ -1242,7 +1297,7 @@ main:not(.grid) .go {
 .gtile:hover .tpg {
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.12),
-    0 0 0 2px #cbd5e1;
+    0 0 0 2px var(--line2);
 }
 .tn {
   min-width: 26px;
@@ -1335,7 +1390,7 @@ main:not(.grid) .go {
   display: flex;
   flex-direction: column;
   padding: 4px;
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -1497,7 +1552,7 @@ main:not(.grid) .go {
   align-items: center;
   gap: 10px;
   padding: 8px 8px 8px 14px;
-  background: #fff;
+  background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
@@ -1522,7 +1577,7 @@ main:not(.grid) .go {
   left: 50%;
   transform: translateX(-50%);
   background: var(--ink);
-  color: #fff;
+  color: var(--on-ink);
   padding: 8px 14px;
   border-radius: 6px;
   font-size: 13px;
