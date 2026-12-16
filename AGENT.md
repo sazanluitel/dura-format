@@ -16,6 +16,12 @@ A PDF tool for signing, stamping, annotating and rearranging PDF pages. It runs 
 
 Over time it grows into a general PDF toolkit (merge, split, compress, passwords…).
 
+**Direction since 2026-12-16 (user's decision):** Dura Format becomes a **PDF and image super app**, built in two parts:
+1. **Viewer first:** a polished PDF viewer and image viewer, opened from a **Home hub** (recent files, drop zone, grid of all tools). Signing, stamping and annotating become an **Edit** mode inside the PDF viewer instead of the first screen.
+2. **Tools second:** converting to and from PDF, compressing PDFs, and image tools (compress, resize, convert, crop, strip metadata, batch).
+
+Everything stays offline. The phases are in section 8 (Phase 6 onwards).
+
 The user is an engineer, works on Windows, and is in Nepal. Text input must support **Nepali (Devanagari)**.
 
 ---
@@ -198,7 +204,8 @@ A **Tools** card in the sidebar, above Images. All tools use the same page core 
 - Font: Inter (UI). Icon-only toolbar buttons with tooltips, 18 px stroke icons, 34 px targets.
 - No emoji, no gradients, no playful copy. Labels are short and in sentence case.
 - Sidebar ≈ 280 px. Compact controls. Nothing overflows its box at any unit or value.
-- Must work in light conditions on Windows at 100–150% scaling; later add a dark theme only if asked.
+- Must work on Windows at 100–150% scaling.
+- (2026-12-16, user's decision) **Refine, do not replace** this look: cleaner chrome, soft shadows, toolbars that get out of the way in the viewers. Add a **dark theme** that follows the system setting, with a manual Light / Dark / System choice. All colours come from CSS variables in `:root`, so both themes stay in step. PDF pages themselves stay white in dark mode (they are paper).
 
 ---
 
@@ -295,8 +302,43 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 **Phase 5: Polish**
 - Final app name and icon, About/Licences screen (pdf.js Apache-2.0, pdf-lib MIT, fonts OFL), auto-update (optional), code-signing notes.
 
-**Phase 6+: More PDF tools (one at a time, user decides the order)**
-- Insert blank page, duplicate page, page numbers, watermark, form filling, compress and passwords (qpdf on the Rust side, Apache-2.0).
+**Part 1: Viewer (user's decision, 2026-12-16)**
+
+**Phase 6: App shell and theme**
+- Dark theme (section 6) with a Light / Dark / System switch, remembered.
+- **Home hub** shown when nothing is open: recent files, a large drop zone, and a grid of every tool (PDF tools and, later, image tools). Opening a file from anywhere goes to the right viewer for its type.
+- Recent files: names, type, size, date and a small preview, kept in IndexedDB. The desktop app reopens them by path; the web app reopens them through File System Access handles where the browser supports it, otherwise the entry says the file must be picked again.
+- The PDF screen gets a mode switch, **View / Edit**: View hides the editing tools; Edit is today's sign, stamp and annotate toolbar. Everything in section 3 keeps working in Edit.
+- Done when: the hub, theme switch and View/Edit switch work on web and desktop, and all existing tests pass.
+
+**Phase 7: PDF viewer**
+- Collapsible left panel (user's decision, reverses Phase 2) with **Thumbnails** and **Bookmarks** (the PDF's outline) tabs; open/closed remembered.
+- Text layer: select and copy text; clickable links (internal links jump to the page, external links ask before opening).
+- **Find** (Ctrl+F): matches highlighted, next/previous, match count.
+- Fit width, fit page, actual size; a "go to page" box; full screen / presentation mode (one page at a time, arrow keys).
+- Password-protected PDFs: ask for the password instead of `ignoreEncryption`.
+- Done when: all of the above have e2e tests and a 300-page PDF still scrolls smoothly.
+
+**Phase 8: Image viewer**
+- Opens JPG, PNG, WebP, GIF (animated), BMP, AVIF, SVG (rendered as an image, never as a document, so it cannot run script).
+- Zoom (Ctrl+scroll, pinch) and pan, fit, 100%; rotate and flip (view only until saved); checkerboard behind transparency.
+- Info panel: file size, dimensions, type, EXIF (camera, date, GPS shown only on request).
+- Filmstrip and next/previous: images opened together on the web; on desktop, the other images in the same folder. Slideshow.
+- Desktop: register as an image handler and offer "Set as default" like for PDFs.
+
+**Part 2: Tools**
+
+**Phase 9: Image tools** (user's decision: **WASM codecs**, jSquash, Apache-2.0: MozJPEG, OxiPNG, WebP, AVIF; loaded only when a tool is used, and run in a Web Worker so the page never freezes)
+- Compress with a quality slider and a before/after split view showing both file sizes.
+- Resize (by pixels or percent, keep aspect), convert format, crop and rotate, remove metadata (EXIF/GPS).
+- Batch: apply one tool to many images, saved with `saveMany`.
+
+**Phase 10: PDF tools**
+- **Compress PDF:** re-encode the images inside the PDF (downscale to a chosen dpi, JPEG quality) and drop unused objects. Text stays text. A PDF without images will barely shrink, and the tool says so instead of pretending.
+- Protect / unlock with a password (pdf-lib cannot encrypt: desktop uses qpdf on the Rust side, Apache-2.0; the web needs a permissive WASM option, to be checked before choosing).
+- Page numbers, watermark (text or image), insert blank page, duplicate page, PDF to text, PDF to JPG/PNG as a tool card.
+- Existing tools (merge, split, images to PDF, PDF to Word/Excel) move into the hub.
+- **Not planned:** Word/Excel/PowerPoint to PDF. Doing it properly offline needs LibreOffice (about 300 MB). Ask the user again if this becomes important.
 
 ---
 
@@ -311,9 +353,16 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
   - [x] PWA part (2026-12-10). App name **Dura Format** (user's decision). `public/manifest.webmanifest` (standalone, icons from `scripts/make-icons.mjs`, PDF file handler, `launch_handler: focus-existing`). Own service worker, no plugin (user's decision): `scripts/pwa/sw-template.js`, filled in after each build by `scripts/pwa/plugin.mjs` with every built file (about 6.7 MB) and a content hash as cache version; production builds only. A new version waits until the user presses **Restart** in the update notice (asked first if there are unsaved changes). "Open with" uses the launch queue; if the open PDF has unsaved changes the app asks before replacing it (`src/document/unsaved.ts`, `src/ui/confirm.ts`). Security headers in `scripts/pwa/headers.mjs`, applied by `vite preview` so the `pwa` e2e project runs under the real CSP. Deploy guide: `docs/DEPLOY.md` (nginx + Cloudflare Tunnel).
   - [x] Tauri part (2026-12-10). Tauri 2.13 (Tauri 3 is still alpha). Identifier `com.duraformat.desktop` (permanent). `src/platform/tauri.ts` (chosen at start-up with `isTauri()`): open and save through the dialog and fs plugins; **Save opens the system Save dialog every time** (user's decision), in the original's folder with the suggested name; saving over a file opened in this session is refused; Split and JPG/PNG of several pages ask for a folder once and never replace files there. `.pdf` file association; single instance (a second launch hands its PDF to the open window and exits); `src-tauri/src/lib.rs` queues PDFs from the command line / macOS open events until the page takes them (`take_opened_files` + `open-files` event). File access has no fixed scope: only files picked in a dialog or handed over by the OS are readable. CSP in `tauri.conf.json` (same policy as the web, plus IPC). No service worker in the desktop app. `dragDropEnabled: false` so dropping PDFs/images works as on the web. Windows installers build locally (`npm run desktop:build`: MSI 7.9 MB, setup.exe 7.1 MB). `node tests/desktop/smoke.mjs` drives the built .exe through WebView2's debugging port (Open with, single instance, text check, file scope, CSP): passes. CI: `.github/workflows/ci.yml` (checks, unit, e2e, clippy, cargo test) and `release.yml` (tauri-action: Windows, macOS arm64 + Intel, Linux; draft release on a `v*` tag). **Not yet run on GitHub** (no remote yet), so the macOS and Linux builds are unverified. Printing in the desktop app uses the same frame approach as the web and is not verified there yet. Installer and window (2026-12-11, user's request): NSIS installer with the full wizard (Welcome, Only for me / Anyone, folder, Start menu folder, Finish with desktop shortcut and Run), branded images from `scripts/make-icons.mjs`, `installMode: both`. `src-tauri/installer/hooks.nsh` registers Dura Format in Windows Default apps (RegisteredApplications + Capabilities, ProgId `DuraFormat.Document`) and removes it on uninstall. Windows does not let an app make itself the default, so on Windows the app shows "Set as default" when another app opens PDFs (`src-tauri/src/default_app.rs`, `src/platform/defaultApp.ts`); it opens Settings > Default apps and re-checks when the app gets focus; "Not now" waits 30 days. The window starts hidden and is shown at 1280x820, or at most 90% x 88% of the screen's work area, centred (`fit_size` in `lib.rs`); never maximized. User guide: `docs/INSTALL.md`. PDF file icon (2026-12-11, user's request: PDFs looked like app shortcuts in Explorer): `src-tauri/icons/pdf-file.ico` (page with folded corner, red "PDF" label, pen mark; drawn by `scripts/make-icons.mjs`, packed by `scripts/ico.mjs`) is installed next to the exe and `hooks.nsh` points `DuraFormat.Document\DefaultIcon` at it. NSIS only: the MSI still uses the app icon for PDFs and also lacks the Default apps registration.
 - [ ] Phase 5: Polish
+- [ ] Phase 6: App shell and theme
+- [ ] Phase 7: PDF viewer
+- [ ] Phase 8: Image viewer
+- [ ] Phase 9: Image tools
+- [ ] Phase 10: PDF tools
 
 ## 10. Open decisions (ask the user when you reach them)
 - ~~Final app name~~ Decided: **Dura Format**, identifier `com.duraformat.desktop`.
 - Whether to add "Save As" (choose folder and name) next to Save in the PWA. Desktop: Save always asks where (user's decision).
-- ~~Whether to add a page thumbnail sidebar.~~ Decided: no, for now.
+- ~~Whether to add a page thumbnail sidebar.~~ Decided 2026-12-16: yes, collapsible, with a Bookmarks tab (Phase 7).
+- ~~Start screen~~ Decided 2026-12-16: Home hub. ~~Visual style~~ Decided: refine + dark theme. ~~Image codecs~~ Decided: jSquash WASM codecs.
+- Password protection on the web: which permissive WASM library (Phase 10).
 - Whether to sign installers (Windows certificate, Apple developer account).
