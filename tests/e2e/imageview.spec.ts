@@ -81,6 +81,11 @@ test('an image opens from Home, fitted, and zooms, turns and closes', async ({ p
 test('several images can be browsed with keys, buttons and the filmstrip', async ({ page }) => {
   await chooseFiles(page, ['photo.png', 'red.png', 'blue-margin.png']);
   await expect(page.locator('#ivPos')).toHaveText('1 of 3');
+  // Off by default, for privacy: nothing of the other photos is drawn.
+  await expect(page.locator('#ivStrip')).toBeHidden();
+  await expect(page.locator('#ivStrip .ivthumb')).toHaveCount(0);
+  await page.locator('#ivStripB').click();
+  await expect(page.locator('#ivStripB')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('#ivStrip .ivthumb')).toHaveCount(3);
   await expect(page.locator('#ivPrev')).toBeDisabled();
   await page.keyboard.press('ArrowRight');
@@ -92,6 +97,11 @@ test('several images can be browsed with keys, buttons and the filmstrip', async
   await expect(page.locator('#ivStrip .ivthumb').nth(2)).toHaveAttribute('aria-selected', 'true');
   // The filmstrip draws real previews.
   await expect(page.locator('#ivStrip canvas')).toHaveCount(3);
+  // T hides it again, and the choice is remembered.
+  await page.keyboard.press('t');
+  await expect(page.locator('#ivStrip')).toBeHidden();
+  await expect(page.locator('#ivStrip .ivthumb')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('df-iv-strip'))).toBe('0');
   // Small images are not blown up to fill the window.
   await expect(page.locator('#ivZoom')).toHaveText('100%');
 });

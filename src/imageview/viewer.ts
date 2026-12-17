@@ -38,6 +38,7 @@ const THUMB_PX = 128;
 const RECENT_THUMB_WIDTH = 176;
 const MAX_THUMB_JOBS = 2;
 const INFO_KEY = 'df-iv-info';
+const STRIP_KEY = 'df-iv-strip';
 
 const IMAGE_ICON =
   '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>';
@@ -65,6 +66,8 @@ let idleTimer: ReturnType<typeof setTimeout> | undefined;
 
 let stripGen = 0;
 let stripObserver: IntersectionObserver | null = null;
+// Off unless asked for: the previews would show the other photos to anyone looking at the screen.
+let stripWanted = false;
 const thumbQueue: number[] = [];
 let thumbJobs = 0;
 
@@ -665,13 +668,35 @@ async function drawThumb(i: number, gen: number): Promise<void> {
   }
 }
 
+function syncStripButton(): void {
+  const b = byId('ivStripB');
+  b.classList.toggle('on', stripWanted);
+  b.setAttribute('aria-pressed', String(stripWanted));
+  b.title = stripWanted ? 'Hide the other photos (T)' : 'Show the other photos as small previews (T)';
+}
+
+function setStripWanted(on: boolean): void {
+  stripWanted = on;
+  try {
+    localStorage.setItem(STRIP_KEY, on ? '1' : '0');
+  } catch (err) {
+    console.warn('Could not remember the filmstrip setting', err);
+  }
+  syncStripButton();
+  buildStrip();
+  updateChrome();
+}
+
 function buildStrip(): void {
   const strip = byId('ivStrip');
   stripGen++;
   stripObserver?.disconnect();
   thumbQueue.length = 0;
-  strip.hidden = set.length < 2;
-  if (set.length < 2) {
+  const several = set.length > 1;
+  byId('ivStripB').hidden = !several;
+  // Nothing is read or drawn while it is off, so no preview exists to be seen.
+  strip.hidden = !several || !stripWanted;
+  if (strip.hidden) {
     strip.replaceChildren();
     return;
   }
@@ -830,6 +855,7 @@ function onKey(e: KeyboardEvent): void {
   else if (low === 'i') setInfoOpen(!sideOpen('info'));
   else if (low === 'c') byId('ivCropB').click();
   else if (low === 'm' && !slideshow) byId('ivMarkB').click();
+  else if (low === 't' && !slideshow && set.length > 1) setStripWanted(!stripWanted);
   else handled = false;
   if (handled) e.preventDefault();
   if (slideshow) wake();
@@ -965,6 +991,13 @@ export function initImageViewer(): void {
     else startCrop();
   };
   byId('ivInfoClose').onclick = () => setInfoOpen(false);
+  try {
+    stripWanted = localStorage.getItem(STRIP_KEY) === '1';
+  } catch (err) {
+    console.warn('Could not read the filmstrip setting', err);
+  }
+  syncStripButton();
+  byId('ivStripB').onclick = () => setStripWanted(!stripWanted);
   byId('ivGpsShow').onclick = showGps;
   let infoWanted = false;
   try {
