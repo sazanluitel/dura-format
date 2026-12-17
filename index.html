@@ -117,6 +117,15 @@
               <svg viewBox="0 0 24 24"><path d="M12 4v5M12 9a6 6 0 0 0-6 6v5M12 9a6 6 0 0 1 6 6v5" /></svg
               >Split PDF
             </button>
+            <button
+              id="tCompressPdf"
+              title="Make this PDF smaller: pick how much, or a size it must fit under"
+            >
+              <svg viewBox="0 0 24 24">
+                <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+                <path d="M14 3v6h6M12 11v6M9.5 14.5L12 17l2.5-2.5" /></svg
+              >Compress PDF
+            </button>
             <button id="tArrange" title="Drag pages into a new order">
               <svg viewBox="0 0 24 24"><path d="M4 7h13M14 4l3 3-3 3M20 17H7M10 14l-3 3 3 3" /></svg>Rearrange
             </button>
@@ -709,6 +718,58 @@
         </span>
       </footer>
     </section>
+    <dialog id="cpDlg" class="dlg cpdlg" aria-labelledby="cpTitle">
+      <h2 id="cpTitle">Compress PDF</h2>
+      <p class="hint">
+        Photos and scans are made smaller; text and drawings stay sharp and selectable. A copy is saved, and
+        your original PDF is not changed.
+      </p>
+      <div class="ctform">
+        <div class="ctrow">
+          <span>Size</span>
+          <span class="seg" role="group" aria-label="How to compress"
+            ><button id="cpModeL" type="button">Strength</button
+            ><button id="cpModeT" type="button">Size limit</button></span
+          >
+        </div>
+        <div id="cpLBox" class="ctbox">
+          <div class="ctslide">
+            <input id="cpL" type="range" min="0" max="100" step="1" aria-label="Compression strength" />
+            <output id="cpLV" for="cpL"></output>
+          </div>
+          <div class="ctends"><span>Better quality</span><span>Smaller file</span></div>
+          <p class="hint" id="cpLHint"></p>
+        </div>
+        <div id="cpTBox" class="ctbox" hidden>
+          <div class="ctlimit">
+            <span>Under</span>
+            <input id="cpT" type="text" inputmode="decimal" aria-label="Size limit" autocomplete="off" />
+            <select id="cpTU" aria-label="Unit">
+              <option>KB</option>
+              <option>MB</option>
+            </select>
+          </div>
+          <div class="ctchips" id="cpChips">
+            <button type="button" data-kb="500">500 KB</button
+            ><button type="button" data-kb="1024">1 MB</button
+            ><button type="button" data-kb="2048">2 MB</button
+            ><button type="button" data-kb="5120">5 MB</button
+            ><button type="button" data-kb="10240">10 MB</button
+            ><button type="button" data-kb="25600">25 MB</button>
+          </div>
+          <p class="hint">The lightest compression that fits is used. Large PDFs take a few passes.</p>
+        </div>
+      </div>
+      <div class="ctresult" id="cpResult" aria-live="polite"></div>
+      <div class="ctprog" id="cpProg" hidden>
+        <span id="cpProgT"></span><button type="button" id="cpStop">Stop</button>
+      </div>
+      <div class="acts">
+        <button type="button" id="cpClose">Close</button>
+        <button type="button" class="primary" id="cpGo">Compress</button>
+        <button type="button" class="primary" id="cpSave" hidden>Save copy</button>
+      </div>
+    </dialog>
     <dialog id="splitDlg" class="dlg" aria-labelledby="splitTitle">
       <form id="splitForm">
         <h2 id="splitTitle">Split PDF</h2>

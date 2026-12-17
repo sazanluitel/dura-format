@@ -2015,6 +2015,8 @@ main:not(.grid) .go {
   gap: 8px;
   font-size: 12.5px;
   text-align: left;
+  /* Longer names wrap inside the tile instead of running past its edge. */
+  white-space: normal;
   border-radius: 10px;
 }
 .tgrid svg {
@@ -2644,4 +2646,18 @@ main:not(.grid) .go {
 }
 .ivsplit .lbl.r {
   left: 18px;
+}
+/* Compress PDF: the image tools' controls, in a dialog */
+.cpdlg {
+  width: min(440px, calc(100vw - 32px));
+}
+.cpdlg .ctform {
+  padding: 0;
+}
+.cpdlg .ctresult {
+  margin: 14px 0 12px;
+  min-height: 0;
+}
+.cpdlg .ctprog {
+  margin: 0 0 12px;
 }

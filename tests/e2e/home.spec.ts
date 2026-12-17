@@ -25,6 +25,7 @@ test('Home is shown when nothing is open, with the tools and an empty recent lis
     'Merge PDFs',
     'Images to PDF',
     'Split PDF',
+    'Compress PDF',
     'Rearrange',
     'PDF to Word',
     'PDF to Excel',

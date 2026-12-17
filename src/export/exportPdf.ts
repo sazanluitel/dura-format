@@ -136,6 +136,22 @@ function refuseLocked(order: readonly number[]): void {
     );
 }
 
+/**
+ * The PDF as it should be saved. When nothing was changed (one file, every page in its own order, no
+ * turns, nothing added), that is the original file, which skips a full rebuild of a large PDF.
+ */
+export async function currentPdf(): Promise<Uint8Array> {
+  const only = sourceList().length === 1 ? sourceList()[0]! : null;
+  const untouched =
+    only &&
+    !only.locked &&
+    S.pord.length === only.proxies.length &&
+    S.pord.every((p, i) => pageRef(p)?.source === only && pageRef(p)?.index === i && !S.prot[p]) &&
+    !S.items.length &&
+    !S.strokes.length;
+  return untouched ? only.bytes : buildPdf(S.pord);
+}
+
 export async function buildPdf(order: readonly number[] = S.pord): Promise<Uint8Array> {
   const base = sourceList()[0];
   if (!base) throw new Error('No PDF is open');

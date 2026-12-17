@@ -174,6 +174,14 @@ A **Tools** card in the sidebar, above Images. All tools use the same page core 
 
 ---
 
+### 3.17 Compress PDF (added in Phase 10)
+`src/pdftools/`. Tools panel tile **Compress PDF** opens a dialog (asks for a PDF first when none is open). It works on the PDF as it would be saved (edits, order and turns included; the original file itself when nothing was changed, to skip a rebuild). A copy is saved as `<name>-compressed.pdf`; the original is never changed.
+- **Size**, two ways, like the image tools: a **Strength** slider 0 to 100 ("Better quality" / "Smaller file", named Light / Medium / Strong, with the dpi and JPEG quality it means shown under it), or a **Size limit** (typed in KB or MB, chips 500 KB to 25 MB). Strength maps to JPEG quality 85 → 30 and image resolution 300 → 72 dpi (geometric, so the middle is about 150 dpi). The size limit runs full passes: strongest first (if even that does not fit, it says so and offers the smallest), then halves the range, at most 5 passes (`fitLevel`). One pass only when the PDF has no image that can be redone.
+- **What changes:** 8-bit gray and RGB images (DCT, Flate with or without PNG/TIFF predictors, or unpacked; DeviceGray/RGB, CalGray/RGB, ICCBased N=1/3) are re-encoded with MozJPEG, gray staying 1-component, and made smaller in pixels to the dpi on the largest page that shows them (forms followed; A4 when no page does). A copy replaces the image only if it saves at least 10 %. Unpacked streams are packed (Flate, lossless), objects nothing points to are dropped (pages removed before saving, old object streams), and the file is written with object streams.
+- **Kept as they are:** stencil and colour-key masks, soft masks (transparency), CMYK, Indexed, Lab and other colour spaces, images with /Decode, 1- and 16-bit images, JPX/JBIG2/CCITT, images under 8 KB, images over 50 megapixels (memory), and any image that fails to decode (logged; the rest carry on). Text, fonts and vector drawings are never touched.
+- **Honest results:** before → after and the percent; "N of M images made smaller"; for a PDF with no photos or scans it says its size is text, fonts and drawings, which are already compact; "could not be made smaller" hides Save.
+- Runs in its own module worker (`worker.ts`: pdf-lib, fflate, jSquash MozJPEG and the Lanczos resizer, shared with the image tools through `imagetools/codecs.ts`). JPEGs are decoded by the browser with no EXIF turn and no colour management (as PDF viewers show them). **Stop** and **Close** terminate the worker at once. Password-protected PDFs are refused with a message. Settings are remembered (`df-pdfcompress`).
+
 ## 4. Removed on purpose: do not add back
 - Background removal for images (in any form: auto, colour pick, "smart", strength slider, ink recolour).
 - Fixed "Signature" and "Stamp" slots and the "Place on page" button (replaced by the image library and click-to-carry).
@@ -396,7 +404,9 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
   - Windows: images are offered under "Open with" and in Default apps (`hooks.nsh`, ProgId `DuraFormat.Image`), but **not** put in Tauri's `fileAssociations`, which would make Dura Format the handler for image types that have no choice yet. No "Set as default" prompt for images: one prompt (PDFs) is enough; ask the user if they want one. macOS and Linux do not register images yet.
   - Not verified: Open with for images on an installed desktop build, and the web app's image file handler (needs an installed PWA).
 - [x] Phase 9: Image tools (done 2026-12-17). See section 3.16. jSquash added (user approved: "use the best version you need"): `@jsquash/jpeg` 1.6.0, `png` 3.1.1, `oxipng` 2.3.0, `webp` 1.5.0, `avif` 2.1.1, `resize` 2.1.1. 18 new unit tests (settings, size-limit search, metadata removal), 6 e2e tests (`imagetools.spec.ts`). **Crop is not done yet** (needs its own on-image UI); everything else in the plan is.
-- [ ] Phase 10: PDF tools
+- [ ] Phase 10: PDF tools (in progress)
+  - [x] Compress PDF (2026-12-17). See section 3.17. Strength or size limit, as the user asked. 18 unit tests (`compressPdf.test.ts`), 4 e2e tests (`compresspdf.spec.ts`). Tool tile labels now wrap instead of running past the tile.
+  - [ ] Protect / unlock, page numbers, watermark, insert blank page, duplicate page, PDF to text, PDF to JPG/PNG card.
 
 ## 10. Open decisions (ask the user when you reach them)
 - ~~Final app name~~ Decided: **Dura Format**, identifier `com.duraformat.desktop`.
