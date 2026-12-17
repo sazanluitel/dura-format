@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Dura Format",
   "short_name": "Dura Format",
-  "description": "View PDFs and images; sign, stamp and annotate PDFs. Files stay on this computer.",
+  "description": "View PDFs and photos; sign, annotate, convert and compress them. Files stay on this computer.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

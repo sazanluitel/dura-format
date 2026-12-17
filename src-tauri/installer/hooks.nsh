@@ -40,7 +40,7 @@
   WriteRegStr SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe" "FriendlyAppName" "${PRODUCTNAME}"
   WriteRegStr SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe\SupportedTypes" ".pdf" ""
   WriteRegStr SHCTX "${DURA_CAPS}" "ApplicationName" "${PRODUCTNAME}"
-  WriteRegStr SHCTX "${DURA_CAPS}" "ApplicationDescription" "View PDFs and images; sign, stamp and annotate PDFs"
+  WriteRegStr SHCTX "${DURA_CAPS}" "ApplicationDescription" "View PDFs and photos; sign, annotate, convert and compress them"
   WriteRegStr SHCTX "${DURA_CAPS}" "ApplicationIcon" "$INSTDIR\${MAINBINARYNAME}.exe,0"
   WriteRegStr SHCTX "${DURA_CAPS}\FileAssociations" ".pdf" "${DURA_PROGID}"
   WriteRegStr SHCTX "Software\RegisteredApplications" "${PRODUCTNAME}" "${DURA_CAPS}"

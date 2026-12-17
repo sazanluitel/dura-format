@@ -57,8 +57,8 @@
     "active": true,
     "targets": "all",
     "category": "Productivity",
-    "shortDescription": "Sign, stamp and annotate PDFs",
-    "longDescription": "Sign, stamp and annotate PDFs, rearrange, merge and split pages, and convert them. Files stay on this computer.",
+    "shortDescription": "PDF and image viewer, with PDF and image tools",
+    "longDescription": "View PDFs and photos. Sign, annotate, merge, split, compress, protect and convert PDFs; mark up, crop, compress, resize and convert images. Files stay on this computer.",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

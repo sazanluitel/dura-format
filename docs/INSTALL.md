@@ -2,7 +2,7 @@
 
 ## Install
 
-1. Run **Dura Format_0.1.0_x64-setup.exe**.
+1. Run **Dura Format_0.2.0_x64-setup.exe**.
 2. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The warning
    appears because the installer is not code-signed yet.
 3. Follow the steps:
