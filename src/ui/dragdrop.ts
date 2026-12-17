@@ -4,6 +4,30 @@ import { openDocuments } from '../viewer/viewer';
 
 const isPdf = (f: File) => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 
+type HandleItem = DataTransferItem & { getAsFileSystemHandle?(): Promise<FileSystemHandle | null> };
+
+/**
+ * Dropped PDFs with their file handles where the browser gives them (Chromium), so they can be reopened
+ * from the recent list. Handles must be asked for during the drop event itself, before any await.
+ */
+function droppedPdfs(e: DragEvent): { file: File; handle: Promise<FileSystemFileHandle | null> }[] {
+  const out: { file: File; handle: Promise<FileSystemFileHandle | null> }[] = [];
+  for (const item of [...(e.dataTransfer?.items ?? [])] as HandleItem[]) {
+    if (item.kind !== 'file') continue;
+    const file = item.getAsFile();
+    if (!file || !isPdf(file)) continue;
+    const handle = (item.getAsFileSystemHandle?.() ?? Promise.resolve(null)).then(
+      (h) => (h?.kind === 'file' ? (h as FileSystemFileHandle) : null),
+      (err: unknown) => {
+        console.warn('No file handle for a dropped PDF', err);
+        return null;
+      },
+    );
+    out.push({ file, handle });
+  }
+  return out;
+}
+
 /** Dropping PDFs anywhere opens them (several open as one document); dropping images adds them to the library. */
 export function initDragDrop(): void {
   const overlay = byId('drop');
@@ -28,11 +52,18 @@ export function initDragDrop(): void {
   addEventListener('drop', (e) => {
     hide();
     const files = [...(e.dataTransfer?.files ?? [])];
-    const pdfs = files.filter(isPdf);
+    const pdfs = droppedPdfs(e);
     if (pdfs.length) {
       e.preventDefault();
       Promise.all(
-        pdfs.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
+        pdfs.map(async ({ file, handle }) => {
+          const h = await handle;
+          return {
+            name: file.name,
+            bytes: new Uint8Array(await file.arrayBuffer()),
+            origin: h ? { handle: h } : undefined,
+          };
+        }),
       ).then(
         (opened) => openDocuments(opened),
         (err: unknown) => {

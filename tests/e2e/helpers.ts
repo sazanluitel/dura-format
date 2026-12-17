@@ -21,6 +21,8 @@ export async function openApp(page: Page): Promise<void> {
 }
 
 export async function openPdf(page: Page, file: string, expectedPages: number): Promise<void> {
+  // The Open button is on Home, which a document hides.
+  if (await page.locator('#bOpenEmpty').isHidden()) await page.locator('#rHome').click();
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#bOpenEmpty').click();
   await (await chooser).setFiles(file);

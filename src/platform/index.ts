@@ -1,6 +1,14 @@
+/** Where an opened file can be read again later: a path on the desktop, a file handle in Chromium browsers. */
+export interface FileOrigin {
+  path?: string;
+  handle?: FileSystemFileHandle;
+}
+
 export interface OpenedFile {
   name: string;
   bytes: Uint8Array;
+  /** Missing when the file cannot be found again (a plain browser file input). */
+  origin?: FileOrigin;
 }
 
 export interface FileSink {
@@ -28,6 +36,11 @@ export interface Platform {
    * Resolves null if the user cancelled.
    */
   saveMany(count: number): Promise<FileSink | null>;
+  /**
+   * Reads a file from the recent list again. Resolves null when that is not possible (no path or handle,
+   * or the user refused access); rejects when the file is gone or unreadable.
+   */
+  reopen(origin: FileOrigin): Promise<OpenedFile | null>;
   /** Opens the system print dialog for a PDF. */
   printPdf(bytes: Uint8Array): Promise<void>;
 }

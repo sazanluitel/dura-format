@@ -19,6 +19,12 @@
           <path d="M4 20l4-1 11-11-3-3L5 16z" />
           <path d="M14 20h6" /></svg
       ></span>
+      <button class="rb" id="rHome" title="Home: recent files and tools" aria-pressed="false">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 11l8-7 8 7" />
+          <path d="M6 10v10h12V10M10 20v-5h4v5" /></svg
+        ><span>Home</span>
+      </button>
       <button class="rb" id="rTools" data-panel="tools" title="All tools" aria-pressed="false">
         <svg viewBox="0 0 24 24">
           <rect x="4" y="4" width="7" height="7" rx="1.5" />
@@ -296,20 +302,44 @@
           </div>
         </span>
       </div>
-      <div id="pages">
-        <div class="empty">
-          <span class="ico"
-            ><svg viewBox="0 0 24 24">
-              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-              <path d="M14 3v5h5" /></svg
-          ></span>
-          <h3>Open a PDF to get started</h3>
-          <p>
-            Add your signature and stamp, type text, draw or highlight. You can also drop a PDF anywhere here.
-          </p>
-          <button class="primary" id="bOpenEmpty">Open PDF</button>
+      <section id="home" class="home" hidden aria-label="Home">
+        <div class="hwrap">
+          <header class="hhead">
+            <div>
+              <h1>Dura Format</h1>
+              <p>View, sign and convert PDFs. Files stay on this computer.</p>
+            </div>
+            <button id="homeBack" title="Back to the open document" hidden>
+              <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg><span id="homeBackName"></span>
+            </button>
+          </header>
+          <div class="hdrop" id="homeDrop">
+            <span class="ico"
+              ><svg viewBox="0 0 24 24">
+                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+                <path d="M14 3v5h5M12 11v6M9 14l3-3 3 3" /></svg
+            ></span>
+            <div>
+              <h2>Open a PDF</h2>
+              <p>Drop a PDF anywhere on this window, or choose one from your computer.</p>
+            </div>
+            <button class="primary" id="bOpenEmpty">Choose file</button>
+          </div>
+          <section class="hsec" aria-labelledby="recentTitle">
+            <div class="hsh">
+              <h2 id="recentTitle">Recent</h2>
+              <button class="link" id="recentClear" hidden>Clear list</button>
+            </div>
+            <ul class="rlist" id="recentList"></ul>
+            <p class="rnone" id="recentNone">PDFs you open appear here.</p>
+          </section>
+          <section class="hsec" aria-labelledby="homeToolsTitle">
+            <div class="hsh"><h2 id="homeToolsTitle">Tools</h2></div>
+            <div class="tgrid htools" id="homeTools"></div>
+          </section>
         </div>
-      </div>
+      </section>
+      <div id="pages"></div>
       <div
         id="grid"
         hidden

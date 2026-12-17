@@ -1,3 +1,5 @@
+import type { OpenedFile } from './platform';
+
 /**
  * 'open' means a different document replaced the old one (page keys now name other pages); 'edit' covers
  * every committed change, undo and redo.
@@ -20,6 +22,25 @@ export function documentChanged(kind: DocumentChange): void {
     } catch (err) {
       // One failing view must not stop the others or the edit that triggered it.
       console.error('A document change listener failed', err);
+    }
+  }
+}
+
+type OpenedListener = (files: readonly OpenedFile[]) => void;
+const openedListeners = new Set<OpenedListener>();
+
+/** Runs after files replaced the open document (not when pages were added to it), e.g. for the recent list. */
+export function onDocumentOpened(fn: OpenedListener): () => void {
+  openedListeners.add(fn);
+  return () => openedListeners.delete(fn);
+}
+
+export function documentOpened(files: readonly OpenedFile[]): void {
+  for (const fn of openedListeners) {
+    try {
+      fn(files);
+    } catch (err) {
+      console.error('A document opened listener failed', err);
     }
   }
 }

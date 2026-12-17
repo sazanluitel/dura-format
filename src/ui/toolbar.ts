@@ -17,7 +17,7 @@ import { savePagesAsImages, type ImageFormat } from '../convert/pagesToImages';
 import { buildPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 import { markSaved } from '../document/unsaved';
-import { isAnnotateOpen, setAnnotateOpen, syncAnnotate } from './shell';
+import { homeShown, isAnnotateOpen, setAnnotateOpen, syncAnnotate, syncHome } from './shell';
 
 const UNIT_KEY = 'ss-unit';
 
@@ -53,7 +53,11 @@ export function ui(): void {
   byId('docName').textContent = docName;
   byId('docName').title = docName;
   document.title = hasDocument() ? `${S.name} - Dura Format` : 'Dura Format';
-  syncAnnotate(isAnnotateOpen() || S.tool !== 'select' || !!txt, hasDocument() && viewMode() !== 'grid');
+  syncHome(hasDocument(), S.name);
+  syncAnnotate(
+    isAnnotateOpen() || S.tool !== 'select' || !!txt,
+    hasDocument() && viewMode() !== 'grid' && !homeShown(hasDocument()),
+  );
   byId('u-mm').className = S.unit === 'mm' ? 'on' : '';
   byId('u-cm').className = S.unit === 'cm' ? 'on' : '';
   document

@@ -3,7 +3,7 @@ import { listen } from '@tauri-apps/api/event';
 import { open, save, type DialogFilter } from '@tauri-apps/plugin-dialog';
 import { exists, readFile, writeFile } from '@tauri-apps/plugin-fs';
 import type { FileSink, OpenedFile, Platform } from './index';
-import { printPdf } from './web';
+import { printPdf, readHandle } from './web';
 import { toast } from '../ui/dom';
 import { basename, dirname, freeName, join, samePath, withExtension } from './paths';
 
@@ -35,7 +35,7 @@ function remember(path: string): void {
 async function readPaths(paths: string[]): Promise<OpenedFile[]> {
   const files: OpenedFile[] = [];
   for (const path of paths) {
-    files.push({ name: basename(path), bytes: await readFile(path) });
+    files.push({ name: basename(path), bytes: await readFile(path), origin: { path } });
     remember(path);
   }
   return files;
@@ -121,6 +121,13 @@ export function createTauriPlatform(): Platform {
     onExternalOpen,
     saveCopy,
     saveMany,
+    // Paths stay readable after a restart (persisted scope); dropped files only come with a handle.
+    reopen: async (origin) =>
+      origin.path
+        ? ((await readPaths([origin.path]))[0] ?? null)
+        : origin.handle
+          ? readHandle(origin.handle)
+          : null,
     // Same as the browser: the webview's own PDF viewer prints from an off-screen frame.
     printPdf,
   };

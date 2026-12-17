@@ -1,11 +1,61 @@
-import type { OpenedFile, Platform } from './index';
+import type { FileOrigin, OpenedFile, Platform } from './index';
 import { mimeFor } from '../convert/imageMath';
 import { toast } from '../ui/dom';
 
-const readFile = async (f: File): Promise<OpenedFile> => ({
+const readFile = async (f: File, origin?: FileOrigin): Promise<OpenedFile> => ({
   name: f.name,
   bytes: new Uint8Array(await f.arrayBuffer()),
+  origin,
 });
+
+// The File System Access API is only in Chromium browsers and not yet in TypeScript's DOM types.
+type PermissionMode = { mode: 'read' };
+interface PermissionHandle {
+  queryPermission?(d: PermissionMode): Promise<PermissionState>;
+  requestPermission?(d: PermissionMode): Promise<PermissionState>;
+}
+interface OpenPickerOptions {
+  multiple?: boolean;
+  types?: { description: string; accept: Record<string, string[]> }[];
+}
+type OpenPicker = (o: OpenPickerOptions) => Promise<FileSystemFileHandle[]>;
+
+/**
+ * The picker that returns handles, so recent files can be opened again. Automated browsers intercept it
+ * and cannot answer it, so they get the plain file input (navigator.webdriver is set only there).
+ */
+function handlePicker(): OpenPicker | null {
+  const w = window as Window & { showOpenFilePicker?: OpenPicker };
+  return typeof w.showOpenFilePicker === 'function' && !navigator.webdriver
+    ? w.showOpenFilePicker.bind(w)
+    : null;
+}
+
+/** Reads a file through its handle, asking for permission again if the browser forgot it (needs a click). */
+export async function readHandle(handle: FileSystemFileHandle): Promise<OpenedFile | null> {
+  const h = handle as FileSystemFileHandle & PermissionHandle;
+  const want: PermissionMode = { mode: 'read' };
+  if (h.queryPermission && (await h.queryPermission(want)) !== 'granted') {
+    if (!h.requestPermission || (await h.requestPermission(want)) !== 'granted') return null;
+  }
+  return readFile(await handle.getFile(), { handle });
+}
+
+async function pickPdfs(multiple: boolean): Promise<OpenedFile[]> {
+  const picker = handlePicker();
+  if (!picker) return pickFiles('application/pdf', multiple);
+  let handles: FileSystemFileHandle[];
+  try {
+    handles = await picker({
+      multiple,
+      types: [{ description: 'PDF', accept: { 'application/pdf': ['.pdf'] } }],
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return [];
+    throw err;
+  }
+  return Promise.all(handles.map(async (handle) => readFile(await handle.getFile(), { handle })));
+}
 
 /** Resolves the picked files in the order the browser lists them, or an empty list on cancel. */
 function pickFiles(accept: string, multiple: boolean): Promise<OpenedFile[]> {
@@ -22,7 +72,7 @@ function pickFiles(accept: string, multiple: boolean): Promise<OpenedFile[]> {
       () => {
         const files = [...(input.files ?? [])];
         finish();
-        Promise.all(files.map(readFile)).then(resolve, (err: unknown) =>
+        Promise.all(files.map((f) => readFile(f))).then(resolve, (err: unknown) =>
           reject(err instanceof Error ? err : new Error(String(err))),
         );
       },
@@ -115,17 +165,20 @@ function onExternalOpen(cb: (files: OpenedFile[]) => void): void {
       (h): h is FileSystemFileHandle => h.kind === 'file' && isPdfName(h.name),
     );
     if (!handles.length) return;
-    Promise.all(handles.map(async (h) => readFile(await h.getFile()))).then(cb, (err: unknown) => {
-      console.error('Could not read the PDF the system opened', err);
-      toast('Could not open this PDF');
-    });
+    Promise.all(handles.map(async (h) => readFile(await h.getFile(), { handle: h }))).then(
+      cb,
+      (err: unknown) => {
+        console.error('Could not read the PDF the system opened', err);
+        toast('Could not open this PDF');
+      },
+    );
   });
 }
 
 export function createWebPlatform(): Platform {
   return {
-    openPdf: async () => (await pickFiles('application/pdf', false))[0] ?? null,
-    openPdfs: () => pickFiles('application/pdf', true),
+    openPdf: async () => (await pickPdfs(false))[0] ?? null,
+    openPdfs: () => pickPdfs(true),
     openImages: () => pickFiles('image/*', true),
     onExternalOpen,
     saveCopy: async (bytes, name) => {
@@ -139,6 +192,7 @@ export function createWebPlatform(): Platform {
         return name;
       },
     }),
+    reopen: async (origin) => (origin.handle ? readHandle(origin.handle) : null),
     printPdf,
   };
 }

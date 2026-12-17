@@ -12,7 +12,8 @@ import type { OpenedFile } from '../platform';
 import { loadPdf } from './pdfjs';
 import { anchorScroll, clampScale } from './zoomMath';
 import { updatePageInfo } from '../ui/statusbar';
-import { documentChanged } from '../events';
+import { documentChanged, documentOpened } from '../events';
+import { setOpening } from '../ui/shell';
 import {
   dropView,
   ensureView,
@@ -56,6 +57,9 @@ function showOpening(): () => void {
   };
   box.replaceChildren(ghost(), ghost());
   box.setAttribute('aria-busy', 'true');
+  // Home makes way for the page placeholders while the first document loads.
+  setOpening(true);
+  ui();
   return () => {
     box.removeAttribute('aria-busy');
     if (box.querySelector('.pgs')) box.replaceChildren(...before);
@@ -145,6 +149,7 @@ export async function openDocuments(files: OpenedFile[], opts: { append?: boolea
     await renderDocument();
     renderLib();
     documentChanged('open');
+    documentOpened(files);
     commit();
     toast(
       files.length > 1
@@ -157,6 +162,8 @@ export async function openDocuments(files: OpenedFile[], opts: { append?: boolea
     toast(e instanceof OpenError && files.length > 1 ? e.message : 'Could not open this PDF');
   } finally {
     byId('pages').removeAttribute('aria-busy');
+    setOpening(false);
+    ui();
   }
 }
 

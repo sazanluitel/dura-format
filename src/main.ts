@@ -9,11 +9,11 @@ import { initDragDrop } from './ui/dragdrop';
 import { initLibrary, initLibraryUi, renderLib } from './library/library';
 import { drawItems } from './items/items';
 import { fitPageTools, initViewer, openDocuments } from './viewer/viewer';
-import { hasDocument } from './document/sources';
-import { hasUnsavedChanges, initUnsavedTracking } from './document/unsaved';
-import { confirmDialog } from './ui/confirm';
+import { initUnsavedTracking } from './document/unsaved';
+import { confirmReplace } from './document/replace';
+import { initHome } from './home/home';
 import { registerServiceWorker } from './pwa/register';
-import { initStatusBar } from './ui/statusbar';
+import { initStatusBar, updatePageInfo } from './ui/statusbar';
 import { initViews } from './organize/view';
 import { initTools } from './organize/tools';
 import { initSaveSelected } from './organize/saveSelected';
@@ -25,7 +25,10 @@ const platform = isTauri() ? (await import('./platform/tauri')).createTauriPlatf
 setPlatform(platform);
 
 initTheme();
-initShell(fitPageTools);
+initShell(() => {
+  fitPageTools();
+  updatePageInfo();
+});
 loadUnit();
 initToolbar();
 initKeyboard();
@@ -36,6 +39,7 @@ initStatusBar();
 initViews();
 initTools();
 initSaveSelected();
+initHome();
 renderLib();
 void initLibrary();
 // Text boxes are measured on screen, so measure again once web fonts have loaded.
@@ -48,17 +52,7 @@ initUnsavedTracking();
 /** A PDF opened from outside replaces the open one, so ask first if that would lose changes. */
 async function openFromSystem(files: Parameters<typeof openDocuments>[0]): Promise<void> {
   const name = files.length === 1 ? files[0]!.name : `${files.length} PDFs`;
-  if (
-    hasDocument() &&
-    hasUnsavedChanges() &&
-    !(await confirmDialog({
-      title: `Open ${name}?`,
-      text: `${S.name} has changes that are not saved. Opening another PDF closes it and the changes are lost.`,
-      ok: 'Open',
-    }))
-  )
-    return;
-  await openDocuments(files);
+  if (await confirmReplace(name)) await openDocuments(files);
 }
 // Registered last, so a PDF handed over at launch opens into a fully set-up app.
 platform.onExternalOpen((files) => void openFromSystem(files));
