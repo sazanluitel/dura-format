@@ -254,6 +254,19 @@
           </button>
           <span class="vsep"></span>
         </span>
+        <button
+          class="ib eo"
+          id="bFind"
+          title="Find text (Ctrl+F)"
+          aria-controls="findBar"
+          aria-expanded="false"
+        >
+          <svg viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16l4.5 4.5" />
+          </svg>
+        </button>
+        <span class="vsep eo"></span>
         <span class="grp">
           <button class="ib" id="bUndo" title="Undo (Ctrl+Z)">
             <svg viewBox="0 0 24 24">
@@ -301,6 +314,35 @@
             <button role="menuitem" data-f="png">Save as PNG</button>
           </div>
         </span>
+        <div class="findbar eo" id="findBar" role="search" hidden>
+          <svg viewBox="0 0 24 24">
+            <circle cx="11" cy="11" r="6.5" />
+            <path d="M16 16l4.5 4.5" />
+          </svg>
+          <input
+            id="findQ"
+            type="search"
+            placeholder="Find in document"
+            aria-label="Find in document"
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <span id="findCount" class="fcount" aria-live="polite"></span>
+          <button
+            class="ib sm"
+            id="findPrev"
+            title="Previous match (Shift+Enter)"
+            aria-label="Previous match"
+          >
+            <svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6" /></svg>
+          </button>
+          <button class="ib sm" id="findNext" title="Next match (Enter)" aria-label="Next match">
+            <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <button class="ib sm" id="findClose" title="Close (Esc)" aria-label="Close find">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </div>
       </div>
       <section id="home" class="home" hidden aria-label="Home">
         <div class="hwrap">

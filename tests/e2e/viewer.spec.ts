@@ -80,3 +80,50 @@ test('go to a page by typing its number', async ({ page }) => {
   await page.locator('#pgGo').press('Escape');
   await expect(page.locator('#pgInfo')).toHaveText('Page 7 of 10');
 });
+
+test('find highlights every match and steps through them across pages', async ({ page }) => {
+  await openPdf(page, fixture('navigation.pdf'), 3);
+  await page.keyboard.press('Control+f');
+  await expect(page.locator('#findQ')).toBeFocused();
+  await page.locator('#findQ').fill('ALPHA');
+  // "alpha" is on page 1 once, page 2 once, page 3 three times.
+  await expect(page.locator('#findCount')).toHaveText('1 of 5');
+  await expect(page.locator('.pg[data-i="0"] mark.cur')).toHaveText('alpha');
+
+  await page.locator('#findQ').press('Enter');
+  await expect(page.locator('#findCount')).toHaveText('2 of 5');
+  await expect(page.locator('.pg[data-i="1"] mark.cur')).toHaveText('alpha');
+  await expect(page.locator('#pgInfo')).toHaveText('Page 2 of 3');
+
+  await page.locator('#findQ').press('Shift+Enter');
+  await page.locator('#findQ').press('Shift+Enter');
+  // Before the first match is the last one.
+  await expect(page.locator('#findCount')).toHaveText('5 of 5');
+  await expect(page.locator('.pg[data-i="2"] mark.cur')).toHaveText('alpha');
+  await expect(page.locator('.pg[data-i="2"] mark')).toHaveCount(3);
+
+  await page.locator('#findQ').fill('nothing like this');
+  await expect(page.locator('#findCount')).toHaveText('No matches');
+  await expect(page.locator('mark')).toHaveCount(0);
+
+  await page.locator('#findQ').fill('conclusion');
+  await expect(page.locator('#findCount')).toHaveText(/of 2$/);
+  await page.locator('#findQ').press('Escape');
+  await expect(page.locator('#findBar')).toBeHidden();
+  await expect(page.locator('mark')).toHaveCount(0);
+});
+
+test('find follows page changes', async ({ page }) => {
+  await openPdf(page, fixture('navigation.pdf'), 3);
+  await page.locator('#bFind').click();
+  await page.locator('#findQ').fill('alpha');
+  await expect(page.locator('#findCount')).toHaveText('1 of 5');
+  await page.locator('#findClose').click();
+  // Deleting page 3 removes its three matches.
+  await page.locator('.pg[data-i="2"] [data-a="del"]').click();
+  await page.locator('#bFind').click();
+  await page.locator('#findQ').fill('alpha');
+  await expect(page.locator('#findCount')).toHaveText(/of 2$/);
+  await page.locator('#bUndo').click();
+  await expect(page.locator('#findCount')).toHaveText(/of 5$/);
+});

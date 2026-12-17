@@ -521,6 +521,48 @@ main {
 .bar .sp {
   flex: 1;
 }
+.findbar {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 14px;
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 4px 4px 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+.findbar > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--mute);
+}
+.findbar input {
+  font: inherit;
+  font-size: 13px;
+  width: 220px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  outline: none;
+}
+.fcount {
+  min-width: 64px;
+  padding: 0 6px;
+  font-size: 12px;
+  color: var(--mute);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.fcount.none {
+  color: var(--red);
+}
 .docname {
   font-weight: 600;
   font-size: 13.5px;

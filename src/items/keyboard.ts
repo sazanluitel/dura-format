@@ -6,6 +6,7 @@ import { startEdit } from '../annotate/text';
 import { setTool } from '../ui/toolbar';
 import { handleGridKey, viewMode } from '../organize/view';
 import { handleViewerKey } from '../viewer/navigation';
+import { openFind } from '../viewer/find';
 
 const TOOL_KEYS: Record<string, Tool> = {
   v: 'select',
@@ -27,7 +28,14 @@ const NUDGE: Record<string, [number, number]> = {
 
 function onKeyDown(e: KeyboardEvent): void {
   const target = e.target as HTMLElement;
-  // Viewer shortcuts (fit, go to page) work from anywhere except while typing text on a page.
+  // Viewer shortcuts (find, fit, go to page) work from anywhere except while typing text on a page.
+  if (!target.isContentEditable && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'f') {
+    if (hasDocument() && viewMode() !== 'grid') {
+      e.preventDefault();
+      openFind();
+    }
+    return;
+  }
   if (!target.isContentEditable && handleViewerKey(e)) return;
   if (target.matches('input,select,textarea')) return;
   if (target.isContentEditable) {

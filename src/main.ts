@@ -13,6 +13,7 @@ import { initUnsavedTracking } from './document/unsaved';
 import { confirmReplace } from './document/replace';
 import { initHome } from './home/home';
 import { initNavigation } from './viewer/navigation';
+import { initFind } from './viewer/find';
 import { registerServiceWorker } from './pwa/register';
 import { initStatusBar, updatePageInfo } from './ui/statusbar';
 import { initViews } from './organize/view';
@@ -42,6 +43,7 @@ initTools();
 initSaveSelected();
 initHome();
 initNavigation();
+initFind();
 renderLib();
 void initLibrary();
 // Text boxes are measured on screen, so measure again once web fonts have loaded.
