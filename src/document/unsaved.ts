@@ -15,6 +15,11 @@ export function markSaved(): void {
   clean = snapshot();
 }
 
+/** For a document made in the app (page numbers, watermark) that exists nowhere on disk yet. */
+export function markUnsaved(): void {
+  clean = '';
+}
+
 export function hasUnsavedChanges(): boolean {
   return hasDocument() && clean !== null && snapshot() !== clean;
 }

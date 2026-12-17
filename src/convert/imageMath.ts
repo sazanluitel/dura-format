@@ -96,7 +96,7 @@ export function pdfNameForImage(name: string): string {
 }
 
 /** "report.pdf", "docx" -> "report.docx": the name a Word or Excel copy of the document is saved under. */
-export function officeFileName(name: string, ext: 'docx' | 'xlsx'): string {
+export function officeFileName(name: string, ext: 'docx' | 'xlsx' | 'txt'): string {
   return `${name.replace(/\.pdf$/i, '') || 'document'}.${ext}`;
 }
 
@@ -109,5 +109,6 @@ export function mimeFor(fileName: string): string {
   if (ext === 'pdf') return 'application/pdf';
   if (ext === 'docx') return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   if (ext === 'xlsx') return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  if (ext === 'txt') return 'text/plain;charset=utf-8';
   return 'application/octet-stream';
 }

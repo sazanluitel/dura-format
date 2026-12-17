@@ -56,6 +56,24 @@ export async function savePagesAsExcel(pages: readonly number[]): Promise<void> 
   reportSaved(read, await platform().saveCopy(buildXlsx(sheets), officeFileName(S.name, 'xlsx')));
 }
 
+/** Plain UTF-8 text, page by page; columns keep a tab between them. Line breaks are CRLF for Notepad. */
+export function pagesText(read: readonly { n: number; lines: Line[] }[]): string {
+  return read
+    .map((pt) => {
+      const body = paragraphs(pt.lines)
+        .map((p) => p.text)
+        .join('\r\n\r\n');
+      return `Page ${pt.n}\r\n\r\n${body || '(no text on this page)'}`;
+    })
+    .join('\r\n\r\n\r\n');
+}
+
+export async function savePagesAsText(pages: readonly number[]): Promise<void> {
+  const read = await readPages(pages);
+  const bytes = new TextEncoder().encode(pagesText(read) + '\r\n');
+  reportSaved(read, await platform().saveCopy(bytes, officeFileName(S.name, 'txt')));
+}
+
 const twip = (pt: number): number => Math.max(0, Math.round(pt * 20));
 const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, v));
 

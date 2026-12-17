@@ -29,6 +29,12 @@ test('Home is shown when nothing is open, with the tools and an empty recent lis
     'Rearrange',
     'PDF to Word',
     'PDF to Excel',
+    'PDF to text',
+    'PDF to JPG or PNG',
+    'Page numbers',
+    'Watermark',
+    'Protect PDF',
+    'Unlock PDF',
     'Compress images',
     'Resize or convert images',
   ]);

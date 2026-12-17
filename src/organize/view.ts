@@ -1,4 +1,5 @@
 import { S } from '../state';
+import { duplicatePages, insertBlankPage } from '../pdftools/pages';
 import { byId, toast } from '../ui/dom';
 import { drawItems } from '../items/items';
 import { setTool, updateSaveButton } from '../ui/toolbar';
@@ -81,6 +82,8 @@ export function updateViewUi(): void {
   }
   const sel = selectedPages();
   byId<HTMLButtonElement>('gRot').disabled = !sel.length;
+  byId<HTMLButtonElement>('gDup').disabled = !sel.length;
+  byId<HTMLButtonElement>('gBlank').disabled = !hasDocument();
   byId<HTMLButtonElement>('gDel').disabled = !sel.length || sel.length >= S.pord.length;
   const box = byId<HTMLInputElement>('pgSel');
   if (document.activeElement !== box) box.value = formatPageRanges(sel.map((p) => S.pord.indexOf(p)));
@@ -140,6 +143,8 @@ export function initViews(): void {
   byId('vSingle').onclick = () => setView('single');
   byId('vGrid').onclick = () => setView('grid');
   byId('gRot').onclick = () => void rotatePages(selectedPages());
+  byId('gDup').onclick = () => void duplicatePages(selectedPages());
+  byId('gBlank').onclick = () => void insertBlankPage(selectedPages().at(-1) ?? null);
   byId('gDel').onclick = () => deletePages(selectedPages());
   const box = byId<HTMLInputElement>('pgSel');
   box.addEventListener('keydown', (e) => {

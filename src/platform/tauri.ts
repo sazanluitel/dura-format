@@ -23,6 +23,7 @@ const SAVE_FILTERS: Record<string, DialogFilter> = {
   avif: { name: 'AVIF image', extensions: ['avif'] },
   docx: { name: 'Word document', extensions: ['docx'] },
   xlsx: { name: 'Excel workbook', extensions: ['xlsx'] },
+  txt: { name: 'Text file', extensions: ['txt'] },
 };
 
 /**

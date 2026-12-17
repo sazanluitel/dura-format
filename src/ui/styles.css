@@ -2661,3 +2661,76 @@ main:not(.grid) .go {
 .cpdlg .ctprog {
   margin: 0 0 12px;
 }
+/* Protect, Page numbers, Watermark */
+.prgap {
+  margin-top: 8px;
+}
+.ctnum {
+  font: inherit;
+  width: 90px;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  text-align: right;
+}
+.ctnum[aria-invalid='true'] {
+  border-color: var(--red);
+}
+.ctrow input[type='range'] {
+  width: 170px;
+  accent-color: var(--acc);
+}
+.ctcheck {
+  justify-content: flex-start;
+}
+.ctcheck input {
+  accent-color: var(--acc);
+  margin: 0;
+}
+#numDlg .ctform,
+#wmDlg .ctform {
+  padding: 0;
+}
+#wmDlg {
+  width: min(540px, calc(100vw - 32px));
+}
+.wmbody {
+  display: grid;
+  grid-template-columns: 1fr 132px;
+  gap: 18px;
+  align-items: start;
+  margin-bottom: 16px;
+}
+/* A small page with the watermark as it will look */
+.wmprev {
+  position: relative;
+  aspect-ratio: 210 / 297;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  background-image: repeating-linear-gradient(transparent 0 9px, #e5e7eb 9px 10px);
+  background-size: 76% 100%;
+  background-position: center 14px;
+  background-repeat: no-repeat;
+}
+.wmprev span {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-weight: 700;
+  white-space: nowrap;
+  transform-origin: center;
+}
+@media (max-width: 520px) {
+  .wmbody {
+    grid-template-columns: 1fr;
+  }
+  .wmprev {
+    display: none;
+  }
+}
