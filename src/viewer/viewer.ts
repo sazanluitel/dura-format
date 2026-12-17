@@ -26,6 +26,8 @@ import {
   resetViews,
 } from './pageView';
 import { addSource, clearSources, hasDocument, type Source } from '../document/sources';
+import { isEncryptedPdf } from '../pdftools/qpdfArgs';
+import { decryptPdf } from '../pdftools/qpdf';
 
 const PRINT_ICON =
   '<path d="M7 9V3h10v6M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="7" rx="1"/>';
@@ -74,11 +76,11 @@ type LoadedFile = Omit<Source, 'id'>;
 class OpenCancelled extends Error {}
 
 /** Loads a PDF, asking for its password (again, if a wrong one was typed) when it has one. */
-async function loadWithPassword(file: OpenedFile): Promise<{ pdf: PDFDocumentProxy; locked: boolean }> {
+async function loadWithPassword(file: OpenedFile): Promise<{ pdf: PDFDocumentProxy; password?: string }> {
   let password: string | undefined;
   for (;;) {
     try {
-      return { pdf: await loadPdf(file.bytes.slice(), password), locked: password !== undefined };
+      return { pdf: await loadPdf(file.bytes.slice(), password), password };
     } catch (err) {
       if (!(err instanceof PasswordException)) throw err;
       const wrong = err.code === PasswordResponses.INCORRECT_PASSWORD;
@@ -89,12 +91,32 @@ async function loadWithPassword(file: OpenedFile): Promise<{ pdf: PDFDocumentPro
   }
 }
 
+/**
+ * pdf-lib cannot read encrypted PDFs, so an encrypted file is decrypted once with qpdf, using the password
+ * the user just typed (held only for this call). If that fails the file still shows, but cannot be saved
+ * as a PDF.
+ */
+async function savableBytes(
+  file: OpenedFile,
+  password: string | undefined,
+): Promise<Pick<LoadedFile, 'bytes' | 'protection' | 'locked'>> {
+  if (!isEncryptedPdf(file.bytes)) return { bytes: file.bytes };
+  const protection = password === undefined ? 'owner' : 'password';
+  try {
+    return { bytes: await decryptPdf(file.bytes, password ?? ''), protection };
+  } catch (err) {
+    console.warn(`Could not decrypt ${file.name}; it can be viewed but not saved as a PDF`, err);
+    return { bytes: file.bytes, protection, locked: true };
+  }
+}
+
 async function loadFile(file: OpenedFile): Promise<LoadedFile> {
-  const { pdf, locked } = await loadWithPassword(file);
+  const { pdf, password } = await loadWithPassword(file);
   try {
     // Page sizes are needed up front so every page gets a placeholder of the right size.
     const proxies = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
-    return { name: file.name || 'document.pdf', bytes: file.bytes, pdf, proxies, locked };
+    const saved = await savableBytes(file, password);
+    return { name: file.name || 'document.pdf', ...saved, pdf, proxies };
   } catch (e) {
     void pdf.loadingTask.destroy();
     throw e;
@@ -131,11 +153,20 @@ export function openDocument(file: OpenedFile): Promise<void> {
   return openDocuments([file]);
 }
 
+export interface OpenOptions {
+  /** With a document open, add the pages to it (one undo step) instead of replacing it. */
+  append?: boolean;
+  /** Where appended pages go, given their new keys; by default at the end. Runs before the undo step. */
+  place?: (keys: number[]) => void;
+  /** Toast after appending, instead of "Added N pages". */
+  message?: string;
+}
+
 /**
  * Opens one or more PDFs as a single document, pages in file order. With `append` and a document already
- * open, the pages are added at the end of it instead (one undo step).
+ * open, the pages are added to it instead.
  */
-export async function openDocuments(files: OpenedFile[], opts: { append?: boolean } = {}): Promise<void> {
+export async function openDocuments(files: OpenedFile[], opts: OpenOptions = {}): Promise<void> {
   if (!files.length) return;
   const append = !!opts.append && hasDocument();
   const restore = append ? () => {} : showOpening();
@@ -143,14 +174,13 @@ export async function openDocuments(files: OpenedFile[], opts: { append?: boolea
     const loaded = await loadFiles(files);
     const total = loaded.reduce((n, l) => n + l.proxies.length, 0);
     if (append) {
-      for (const l of loaded) {
-        const keys = addSource(l);
-        S.pord.push(...keys);
-        for (const p of keys) S.prot[p] = 0;
-      }
+      const keys = loaded.flatMap((l) => addSource(l));
+      for (const p of keys) S.prot[p] = 0;
+      if (opts.place) opts.place(keys);
+      else S.pord.push(...keys);
       await renderDocument();
       commit();
-      toast(`Added ${pagesLabel(total)}`);
+      toast(opts.message ?? `Added ${pagesLabel(total)}`);
       return;
     }
     const old = clearSources();

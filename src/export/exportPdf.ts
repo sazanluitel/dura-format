@@ -126,15 +126,19 @@ async function assemble(
  * files are copied in. Pages of the base that are not listed are dropped.
  */
 /**
- * pdf-lib cannot decrypt, so a PDF opened with a password would be saved as unreadable pages.
+ * Encrypted files are decrypted when opened; if that failed, pdf-lib would save unreadable pages.
  * Saving as images (pdf.js) still works and is what the message suggests.
  */
 function refuseLocked(order: readonly number[]): void {
   if (order.some((p) => pageRef(p)?.source.locked))
     throw new Error(
-      'this PDF is protected by a password, and saving it as a PDF is not supported yet. Save as JPG or PNG works',
+      'this PDF is protected, and its protection could not be removed to save it as a PDF. Save as JPG or PNG works',
     );
 }
+
+/** Whether any page shown comes from a file that needed a password to open. */
+export const fromPasswordFile = (order: readonly number[] = S.pord): boolean =>
+  order.some((p) => pageRef(p)?.source.protection === 'password');
 
 /**
  * The PDF as it should be saved. When nothing was changed (one file, every page in its own order, no

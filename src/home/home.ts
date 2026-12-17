@@ -63,7 +63,10 @@ async function remember(files: readonly OpenedFile[]): Promise<void> {
       handle: f.origin?.handle,
       pages: src?.proxies.length,
       // A protected PDF's first page must not sit unencrypted in the browser's storage.
-      thumb: src && !src.locked && i < MAX_THUMBS_PER_OPEN ? await renderThumb(src.proxies[0]!) : undefined,
+      thumb:
+        src && !src.protection && !src.locked && i < MAX_THUMBS_PER_OPEN
+          ? await renderThumb(src.proxies[0]!)
+          : undefined,
     };
     await save(entry);
   }

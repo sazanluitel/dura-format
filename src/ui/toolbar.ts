@@ -14,7 +14,7 @@ import { selectedPages } from '../organize/grid';
 import { openSaveSelected } from '../organize/saveSelected';
 import { isPrinting, printPages } from '../export/printPdf';
 import { savePagesAsImages, type ImageFormat } from '../convert/pagesToImages';
-import { buildPdf, signedFileName } from '../export/exportPdf';
+import { buildPdf, fromPasswordFile, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 import { markSaved } from '../document/unsaved';
 import { homeShown, imageShown, isAnnotateOpen, setAnnotateOpen, syncAnnotate, syncHome } from './shell';
@@ -181,7 +181,11 @@ function save(): void {
     const saved = await platform().saveCopy(await buildPdf(), signedFileName(S.name));
     if (!saved) return;
     markSaved();
-    toast(`Saved a signed copy: ${saved}`);
+    toast(
+      fromPasswordFile()
+        ? `Saved a signed copy without the password: ${saved}. Use Protect PDF to add one.`
+        : `Saved a signed copy: ${saved}`,
+    );
   });
 }
 

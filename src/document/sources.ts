@@ -8,7 +8,12 @@ export interface Source {
   pdf: PDFDocumentProxy;
   /** One per page of this file, in file order. */
   proxies: PDFPageProxy[];
-  /** Opened with a password: pdf-lib cannot decrypt it, so it cannot be saved as a PDF. */
+  /**
+   * The file was encrypted: 'password' needed one to open, 'owner' only restricted printing or editing.
+   * `bytes` then hold the decrypted copy (qpdf), so saving works and writes a copy without the password.
+   */
+  protection?: 'password' | 'owner';
+  /** Still encrypted (decrypting failed): pdf-lib cannot read it, so it cannot be saved as a PDF. */
   locked?: boolean;
 }
 

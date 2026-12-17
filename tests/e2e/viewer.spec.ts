@@ -218,9 +218,9 @@ test('a password-protected PDF asks for its password', async ({ page }) => {
   await expect(page.locator('.pg')).toHaveCount(1);
   await expect(textSpan(page, 1, 'Secret page')).toHaveCount(1);
 
-  // pdf-lib cannot decrypt, so saving as a PDF is refused with a clear reason.
+  // qpdf removed the encryption when it opened, so it saves; the copy has no password, and says so.
   await page.locator('#bSave').click();
-  await expect(page.locator('#toast')).toContainText('protected by a password');
+  await expect(page.locator('#toast')).toContainText('without the password');
 
   // Its first page is not kept as a Recent thumbnail.
   await page.locator('#rHome').click();
