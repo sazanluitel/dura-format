@@ -149,8 +149,8 @@ class OpenError extends Error {
 
 const pagesLabel = (n: number): string => `${n} page${n === 1 ? '' : 's'}`;
 
-export function openDocument(file: OpenedFile): Promise<void> {
-  return openDocuments([file]);
+export async function openDocument(file: OpenedFile): Promise<void> {
+  await openDocuments([file]);
 }
 
 export interface OpenOptions {
@@ -158,16 +158,21 @@ export interface OpenOptions {
   append?: boolean;
   /** Where appended pages go, given their new keys; by default at the end. Runs before the undo step. */
   place?: (keys: number[]) => void;
-  /** Toast after appending, instead of "Added N pages". */
+  /** Toast after appending or opening, instead of "Added N pages" or "Opened N pages". */
   message?: string;
+  /**
+   * Made in the app rather than opened by the user (an image being marked up): not added to the recent
+   * list, and other views are not told a file was opened.
+   */
+  made?: boolean;
 }
 
 /**
  * Opens one or more PDFs as a single document, pages in file order. With `append` and a document already
- * open, the pages are added to it instead.
+ * open, the pages are added to it instead. Resolves whether the files were opened.
  */
-export async function openDocuments(files: OpenedFile[], opts: OpenOptions = {}): Promise<void> {
-  if (!files.length) return;
+export async function openDocuments(files: OpenedFile[], opts: OpenOptions = {}): Promise<boolean> {
+  if (!files.length) return false;
   const append = !!opts.append && hasDocument();
   const restore = append ? () => {} : showOpening();
   try {
@@ -181,7 +186,7 @@ export async function openDocuments(files: OpenedFile[], opts: OpenOptions = {})
       await renderDocument();
       commit();
       toast(opts.message ?? `Added ${pagesLabel(total)}`);
-      return;
+      return true;
     }
     const old = clearSources();
     S.pages = [];
@@ -201,18 +206,21 @@ export async function openDocuments(files: OpenedFile[], opts: OpenOptions = {})
     await renderDocument();
     renderLib();
     documentChanged('open');
-    documentOpened(files);
+    if (!opts.made) documentOpened(files);
     commit();
     toast(
-      files.length > 1
-        ? `Opened ${pagesLabel(total)} from ${files.length} files`
-        : `Opened ${pagesLabel(total)}`,
+      opts.message ??
+        (files.length > 1
+          ? `Opened ${pagesLabel(total)} from ${files.length} files`
+          : `Opened ${pagesLabel(total)}`),
     );
+    return true;
   } catch (e) {
     restore();
-    if (e instanceof OpenCancelled) return;
+    if (e instanceof OpenCancelled) return false;
     console.error(e);
     toast(e instanceof OpenError && files.length > 1 ? e.message : 'Could not open this PDF');
+    return false;
   } finally {
     byId('pages').removeAttribute('aria-busy');
     setOpening(false);

@@ -22,6 +22,7 @@ import { turned } from '../imageview/viewMath';
 import { imageShown } from '../ui/shell';
 import { hasDocument } from '../document/sources';
 import { pickedFrom } from '../document/openFiles';
+import { backToImages } from '../imageedit/edit';
 import { formatSize } from '../home/recent';
 import {
   EncodeCancelled,
@@ -473,7 +474,8 @@ function readResize(): void {
 
 /** Tools panel tiles: with images on screen they open the panel; otherwise they ask for images first. */
 async function startTool(focus: 'compress' | 'convert'): Promise<void> {
-  if (!imageShown(hasDocument())) {
+  // While a photo is marked up, these tools work on the photos it came from (the marks stay open).
+  if (!imageShown(hasDocument()) && !backToImages()) {
     let files;
     try {
       files = await platform().openImages();

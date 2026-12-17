@@ -2893,3 +2893,19 @@ main:not(.grid) .go {
   height: 32px;
   padding: 0 12px;
 }
+
+/* Image mode: photos on screen or one being marked up. Only image tools apply; pages do not. */
+body[data-mode='image'] #pnl-tools .tgrid [data-pdf],
+body[data-mode='image'] #rPages,
+body[data-mode='image'] .ptools,
+body[data-mode='image'] .vsw,
+body[data-mode='image'] #bFind,
+body[data-mode='image'] #pgInfo,
+body[data-mode='image'] #docKind,
+body[data-mode='image'] .pg .pn,
+body[data-mode='pdf'] #pnl-tools #tMarkup {
+  display: none;
+}
+#bBackImg {
+  margin-right: 4px;
+}

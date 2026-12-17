@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { mainView, nextPanel } from '../../src/ui/shell';
+import { appMode, mainView, nextPanel } from '../../src/ui/shell';
 
 describe('side panels', () => {
   it('opens the panel that was clicked', () => {
@@ -27,5 +27,16 @@ describe('main view', () => {
   it('shows the PDF placeholders while a PDF opens, even from Home or the image viewer', () => {
     expect(mainView({ ...base, opening: true, homeWanted: true })).toBe('pdf');
     expect(mainView({ ...base, opening: true, image: true })).toBe('pdf');
+  });
+});
+
+describe('app mode', () => {
+  it('is image mode while photos are shown or one is marked up', () => {
+    expect(appMode('image', false)).toBe('image');
+    expect(appMode('pdf', true)).toBe('image');
+  });
+  it('is PDF mode for a PDF, and Home stays Home', () => {
+    expect(appMode('pdf', false)).toBe('pdf');
+    expect(appMode('home', true)).toBe('home');
   });
 });

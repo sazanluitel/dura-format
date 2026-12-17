@@ -17,6 +17,7 @@ import { initSidePanel } from './viewer/sidePanel';
 import { initPresent } from './viewer/present';
 import { initImageViewer } from './imageview/viewer';
 import { initImageTools } from './imagetools/panel';
+import { initImageEdit } from './imageedit/edit';
 import { openAny, pickedFrom } from './document/openFiles';
 import { registerServiceWorker } from './pwa/register';
 import { initStatusBar, updatePageInfo } from './ui/statusbar';
@@ -56,6 +57,7 @@ initSidePanel();
 initPresent();
 initImageViewer();
 initImageTools();
+initImageEdit();
 renderLib();
 void initLibrary();
 // Text boxes are measured on screen, so measure again once web fonts have loaded.

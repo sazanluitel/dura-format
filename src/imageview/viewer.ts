@@ -829,6 +829,7 @@ function onKey(e: KeyboardEvent): void {
   else if (low === 'v') flip('y');
   else if (low === 'i') setInfoOpen(!sideOpen('info'));
   else if (low === 'c') byId('ivCropB').click();
+  else if (low === 'm' && !slideshow) byId('ivMarkB').click();
   else handled = false;
   if (handled) e.preventDefault();
   if (slideshow) wake();

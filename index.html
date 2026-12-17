@@ -102,6 +102,7 @@
           <div class="tgrid">
             <button
               id="tMerge"
+              data-pdf
               title="Combine PDFs into one. With a PDF open, their pages are added at the end."
             >
               <svg viewBox="0 0 24 24"><path d="M6 4v5a6 6 0 0 0 12 0V4M12 15v5" /></svg>Merge PDFs
@@ -113,12 +114,13 @@
                 <path d="M21 16l-5-5-8 9" /></svg
               >Images to PDF
             </button>
-            <button id="tSplit" title="Save parts of this PDF as separate files">
+            <button id="tSplit" data-pdf title="Save parts of this PDF as separate files">
               <svg viewBox="0 0 24 24"><path d="M12 4v5M12 9a6 6 0 0 0-6 6v5M12 9a6 6 0 0 1 6 6v5" /></svg
               >Split PDF
             </button>
             <button
               id="tCompressPdf"
+              data-pdf
               title="Make this PDF smaller: pick how much, or a size it must fit under"
             >
               <svg viewBox="0 0 24 24">
@@ -126,10 +128,14 @@
                 <path d="M14 3v6h6M12 11v6M9.5 14.5L12 17l2.5-2.5" /></svg
               >Compress PDF
             </button>
-            <button id="tArrange" title="Drag pages into a new order">
+            <button id="tArrange" data-pdf title="Drag pages into a new order">
               <svg viewBox="0 0 24 24"><path d="M4 7h13M14 4l3 3-3 3M20 17H7M10 14l-3 3 3 3" /></svg>Rearrange
             </button>
-            <button id="tWord" title="Save the text of this PDF as an editable Word document (.docx)">
+            <button
+              id="tWord"
+              data-pdf
+              title="Save the text of this PDF as an editable Word document (.docx)"
+            >
               <svg viewBox="0 0 24 24">
                 <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
                 <path d="M14 3v6h6M8 13h8M8 17h5" /></svg
@@ -137,6 +143,7 @@
             </button>
             <button
               id="tExcel"
+              data-pdf
               title="Save the text and tables of this PDF as an Excel workbook (.xlsx), one sheet per page"
             >
               <svg viewBox="0 0 24 24">
@@ -144,34 +151,42 @@
                 <path d="M3 10h18M3 15h18M9 4v16" /></svg
               >PDF to Excel
             </button>
-            <button id="tText" title="Save the text of this PDF as a plain text file (.txt)">
+            <button id="tText" data-pdf title="Save the text of this PDF as a plain text file (.txt)">
               <svg viewBox="0 0 24 24"><path d="M5 5h14M12 5v14M9 19h6" /></svg>PDF to text
             </button>
-            <button id="tToImages" title="Save pages as JPG or PNG pictures, one file per page">
+            <button id="tToImages" data-pdf title="Save pages as JPG or PNG pictures, one file per page">
               <svg viewBox="0 0 24 24">
                 <rect x="3" y="4" width="18" height="16" rx="2" />
                 <path d="M3 16l5-5 4 4 3-3 6 6" /></svg
               >PDF to JPG or PNG
             </button>
-            <button id="tNumbers" title="Add page numbers to every page">
+            <button id="tNumbers" data-pdf title="Add page numbers to every page">
               <svg viewBox="0 0 24 24">
                 <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
                 <path d="M10 14h1.5v4M10 18h3" /></svg
               >Page numbers
             </button>
-            <button id="tWatermark" title="Write a word such as CONFIDENTIAL or DRAFT across every page">
+            <button
+              id="tWatermark"
+              data-pdf
+              title="Write a word such as CONFIDENTIAL or DRAFT across every page"
+            >
               <svg viewBox="0 0 24 24">
                 <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
                 <path d="M7 17l9-8" /></svg
               >Watermark
             </button>
-            <button id="tProtect" title="Save a copy that needs a password to open">
+            <button id="tProtect" data-pdf title="Save a copy that needs a password to open">
               <svg viewBox="0 0 24 24">
                 <rect x="5" y="11" width="14" height="10" rx="2" />
                 <path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg
               >Protect PDF
             </button>
-            <button id="tUnlock" title="Save a copy of a password-protected PDF without its password">
+            <button
+              id="tUnlock"
+              data-pdf
+              title="Save a copy of a password-protected PDF without its password"
+            >
               <svg viewBox="0 0 24 24">
                 <rect x="5" y="11" width="14" height="10" rx="2" />
                 <path d="M8 11V8a4 4 0 0 1 7.5-2" /></svg
@@ -195,6 +210,16 @@
                 <rect x="3" y="4" width="12" height="10" rx="1.5" />
                 <path d="M9 18h10a2 2 0 0 0 2-2V8M17 14l2 2 2-2" /></svg
               >Resize or convert images
+            </button>
+            <button
+              id="tMarkup"
+              data-images
+              title="Write, draw, highlight or sign on a photo, then save it as a new image"
+            >
+              <svg viewBox="0 0 24 24">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M8 16l2.5-.5 6-6-2-2-6 6z" /></svg
+              >Mark up image
             </button>
           </div>
         </div>
@@ -261,6 +286,9 @@
 
     <main id="main">
       <div class="bar">
+        <button id="bBackImg" title="Back to the photos; your marks stay until you open another file" hidden>
+          <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>Photos
+        </button>
         <span class="docname" id="docName">Dura Format</span>
         <span class="annot eo" id="annot" hidden>
           <span class="grp" id="tools">
@@ -584,6 +612,9 @@
           </button>
         </span>
         <span class="vsep"></span>
+        <button class="tb" id="ivMarkB" title="Mark up: write, draw, highlight or sign on this image (M)">
+          <svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16zM13.5 7.5l3 3" /></svg>Mark up
+        </button>
         <button
           class="tb"
           id="ivCropB"

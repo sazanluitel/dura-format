@@ -17,7 +17,17 @@ import { savePagesAsImages, type ImageFormat } from '../convert/pagesToImages';
 import { buildPdf, fromPasswordFile, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 import { markSaved } from '../document/unsaved';
-import { homeShown, imageShown, isAnnotateOpen, setAnnotateOpen, syncAnnotate, syncHome } from './shell';
+import {
+  appMode,
+  currentView,
+  homeShown,
+  imageShown,
+  isAnnotateOpen,
+  setAnnotateOpen,
+  syncAnnotate,
+  syncHome,
+} from './shell';
+import { editingImage, editingName, saveEditedImage } from '../imageedit/edit';
 
 const UNIT_KEY = 'ss-unit';
 
@@ -43,23 +53,28 @@ export function ui(): void {
   byId('cnt').textContent = '';
   byId<HTMLButtonElement>('bSave').disabled = !hasDocument() || saveBusy;
   byId<HTMLButtonElement>('bSaveMore').disabled = !hasDocument() || saveBusy;
+  updateSaveButton();
   byId<HTMLButtonElement>('bPrint').disabled = !hasDocument() || isPrinting();
   byId<HTMLButtonElement>('bClear').disabled = !n;
   byId<HTMLButtonElement>('bUndo').disabled = !history.canUndo;
   byId<HTMLButtonElement>('bRedo').disabled = !history.canRedo;
   byId('selAct').hidden = !it;
   updateViewUi();
-  const docName = hasDocument() ? S.name : 'Dura Format';
+  const marking = editingImage();
+  const docName = hasDocument() ? (editingName() ?? S.name) : 'Dura Format';
   byId('docName').textContent = docName;
   byId('docName').title = docName;
-  document.title = hasDocument() ? `${S.name} - Dura Format` : 'Dura Format';
-  syncHome(hasDocument(), S.name);
+  document.title = hasDocument() ? `${docName} - Dura Format` : 'Dura Format';
+  syncHome(hasDocument(), docName);
   const image = imageShown(hasDocument());
   if (image) document.title = `${byId('ivName').textContent ?? ''} - Dura Format`;
+  document.body.dataset.mode = appMode(currentView(hasDocument()), marking);
+  byId('bBackImg').hidden = !marking || image;
   byId<HTMLButtonElement>('rPages').disabled = !hasDocument() || image;
+  // In the image viewer the button is enabled: it starts marking up the shown image.
   syncAnnotate(
     isAnnotateOpen() || S.tool !== 'select' || !!txt,
-    hasDocument() && viewMode() !== 'grid' && !homeShown(hasDocument()) && !image,
+    image || (hasDocument() && viewMode() !== 'grid' && !homeShown(hasDocument())),
   );
   byId('u-mm').className = S.unit === 'mm' ? 'on' : '';
   byId('u-cm').className = S.unit === 'cm' ? 'on' : '';
@@ -147,7 +162,9 @@ export function updateSaveButton(): void {
   byId('bSaveLbl').textContent = n ? `Save ${n} page${n === 1 ? '' : 's'}` : 'Save';
   b.title = n
     ? `Save the ${n === 1 ? 'selected page' : `${n} selected pages`} as a new PDF. Your original PDF is not changed.`
-    : 'Save a signed copy as a new file. Your original PDF is not changed.';
+    : editingImage()
+      ? 'Save the marked-up image as a new file. Your original image is not changed.'
+      : 'Save a signed copy as a new file. Your original PDF is not changed.';
 }
 
 /** Runs a save with the Save button showing progress; one at a time. */
@@ -172,6 +189,11 @@ export async function runSave(task: () => Promise<void>): Promise<void> {
 }
 
 function save(): void {
+  if (editingImage()) saveEditedImage();
+  else savePdf();
+}
+
+function savePdf(): void {
   if (S.editing) (document.activeElement as HTMLElement | null)?.blur();
   if (pagesToSave()) {
     openSaveSelected();
@@ -193,6 +215,11 @@ function save(): void {
 export const targetPages = (): number[] => (pagesToSave() ? selectedPages() : [...S.pord]);
 
 function saveAsImages(format: ImageFormat): void {
+  // A marked-up image is saved at its own size, not as a 200 dpi page picture.
+  if (editingImage()) {
+    saveEditedImage(format === 'jpg' ? 'jpeg' : 'png');
+    return;
+  }
   if (S.editing) (document.activeElement as HTMLElement | null)?.blur();
   const pages = targetPages();
   void runSave(() => savePagesAsImages(pages, format));
@@ -219,7 +246,7 @@ function initSaveMenu(): void {
     const f = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-f]')?.dataset.f;
     if (!f) return;
     close();
-    if (f === 'pdf') save();
+    if (f === 'pdf') savePdf();
     else saveAsImages(f as ImageFormat);
   };
   menu.addEventListener('keydown', (e) => {

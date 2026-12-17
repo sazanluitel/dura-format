@@ -80,8 +80,16 @@ export function mainView(s: {
   return s.image ? 'image' : 'pdf';
 }
 
-const currentView = (hasDocument: boolean): MainView =>
+export const currentView = (hasDocument: boolean): MainView =>
   mainView({ hasDocument, image: imageName !== null, opening, homeWanted });
+
+export type AppMode = 'home' | 'image' | 'pdf';
+
+/** Image mode (only image tools, no Pages) while viewing photos or marking one up; PDF mode otherwise. */
+export function appMode(view: MainView, markingUpImage: boolean): AppMode {
+  if (view === 'pdf' && markingUpImage) return 'image';
+  return view;
+}
 
 export const homeShown = (hasDocument: boolean): boolean => currentView(hasDocument) === 'home';
 export const imageShown = (hasDocument: boolean): boolean => currentView(hasDocument) === 'image';

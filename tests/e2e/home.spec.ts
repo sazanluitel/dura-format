@@ -37,6 +37,7 @@ test('Home is shown when nothing is open, with the tools and an empty recent lis
     'Unlock PDF',
     'Compress images',
     'Resize or convert images',
+    'Mark up image',
   ]);
 });
 

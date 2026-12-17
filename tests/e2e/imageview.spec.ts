@@ -146,14 +146,16 @@ test('images open over a PDF, which keeps its place and ignores the keys', async
   await openPdf(page, fixture('three-pages.pdf'), 3);
   await chooseFiles(page, ['red.png']);
   await expect(page.locator('#iv')).toBeVisible();
-  await expect(page.locator('#rPages')).toBeDisabled();
-  await expect(page.locator('#rAnnot')).toBeDisabled();
+  await expect(page.locator('#rPages')).toBeHidden();
+  // Annotate is offered: in the viewer it marks up the image.
+  await expect(page.locator('#rAnnot')).toBeEnabled();
   // T would pick the PDF's text tool; in the viewer it does nothing.
   await page.keyboard.press('t');
   await page.keyboard.press('Escape');
   await expect(page.locator('#iv')).toBeHidden();
   await expect(page.locator('.pg')).toHaveCount(3);
   await expect(page.locator('#tools button[data-t="text"]')).not.toHaveClass(/\bon\b/);
+  await expect(page.locator('#rPages')).toBeVisible();
   await expect(page.locator('#rPages')).toBeEnabled();
 });
 
