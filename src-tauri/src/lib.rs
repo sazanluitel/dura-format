@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 mod default_app;
+mod link;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_fs::FsExt;
@@ -145,7 +146,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             take_opened_files,
             default_app::pdf_default_status,
-            default_app::open_default_apps_settings
+            default_app::open_default_apps_settings,
+            link::open_link
         ])
         .setup(|app| {
             show_main_window(app.handle());

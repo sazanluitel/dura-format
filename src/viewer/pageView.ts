@@ -3,6 +3,7 @@ import { proxyOf } from '../document/sources';
 import { S, type PageSize } from '../state';
 import { byId } from '../ui/dom';
 import { bindInk, paintPage } from '../annotate/ink';
+import { addOverlays, removeOverlays } from './overlays';
 
 /**
  * Only pages near the viewport hold canvases. Every other page is an empty element of the right size, so
@@ -59,6 +60,8 @@ function sizeShell(v: PageView): void {
   const s = S.pages[v.p]!;
   v.el.style.width = `${s.w * S.scale}px`;
   v.el.style.height = `${s.h * S.scale}px`;
+  // The text and link layers size themselves from this, so zooming does not rebuild them.
+  v.el.style.setProperty('--total-scale-factor', String(S.scale));
   // Keep showing the old raster, stretched, until the sharp one is ready.
   for (const c of [v.canvas, v.ink]) {
     if (!c) continue;
@@ -110,6 +113,7 @@ export function release(v: PageView): void {
   v.canvas = v.ink = null;
   v.renderedScale = 0;
   v.el.classList.remove('ready');
+  removeOverlays(v.p);
   proxyOf(v.p)?.cleanup();
 }
 
@@ -179,6 +183,7 @@ export async function renderView(v: PageView): Promise<void> {
   v.canvas = c;
   v.el.insertBefore(c, v.ink);
   v.el.classList.add('ready');
+  void addOverlays(v.p, v.el, v.rot);
 }
 
 /** Renders every page currently near the viewport (after zoom, rotation or undo). */

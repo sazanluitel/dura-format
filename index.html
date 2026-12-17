@@ -349,7 +349,16 @@
         tabindex="0"
       ></div>
       <footer class="sbar">
-        <span id="pgInfo" aria-live="polite"></span>
+        <button id="pgInfo" class="pginfo" title="Go to page (Ctrl+G)" aria-live="polite"></button>
+        <input
+          id="pgGo"
+          type="text"
+          inputmode="numeric"
+          aria-label="Go to page number"
+          autocomplete="off"
+          spellcheck="false"
+          hidden
+        />
         <span id="docKind" class="kind" hidden></span>
         <span class="sp"></span>
         <span class="seg vsw" role="group" aria-label="View">
@@ -383,6 +392,22 @@
           <button class="ib sm" id="zIn" title="Zoom in (Ctrl+scroll)">
             <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
           </button>
+          <span class="split eo" id="fitGrp">
+            <button
+              class="ib sm"
+              id="zFit"
+              title="Fit width, fit page or actual size"
+              aria-haspopup="menu"
+              aria-expanded="false"
+            >
+              <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+            </button>
+            <div class="menu up" id="fitMenu" role="menu" hidden>
+              <button role="menuitem" data-fit="width">Fit width<kbd>Ctrl+2</kbd></button>
+              <button role="menuitem" data-fit="page">Fit page<kbd>Ctrl+0</kbd></button>
+              <button role="menuitem" data-fit="actual">Actual size<kbd>Ctrl+1</kbd></button>
+            </div>
+          </span>
         </span>
       </footer>
     </main>

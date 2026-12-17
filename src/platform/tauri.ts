@@ -128,6 +128,8 @@ export function createTauriPlatform(): Platform {
         : origin.handle
           ? readHandle(origin.handle)
           : null,
+    // Checked again on the Rust side: only web and mail links are opened.
+    openLink: (url) => invoke<void>('open_link', { url }),
     // Same as the browser: the webview's own PDF viewer prints from an off-screen frame.
     printPdf,
   };

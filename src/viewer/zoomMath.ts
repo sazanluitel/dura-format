@@ -41,3 +41,31 @@ export function anchorScroll(
   const fy = before.height ? (y - before.top) / before.height : 0;
   return { dx: after.left + fx * after.width - x, dy: after.top + fy * after.height - y };
 }
+
+export type FitMode = 'width' | 'page' | 'actual';
+
+/**
+ * Zoom that fits a page of `page` points into a view of `view` CSS pixels: its width ('width'), the whole
+ * page ('page'), or 100% ('actual'). Clamped to the zoom limits.
+ */
+export function fitScale(
+  mode: FitMode,
+  page: { w: number; h: number },
+  view: { w: number; h: number },
+  min = MIN_SCALE,
+  max = MAX_SCALE,
+): number {
+  if (mode === 'actual' || !(page.w > 0) || !(page.h > 0)) return clampScale(1, min, max);
+  const byWidth = view.w / page.w;
+  const s = mode === 'width' ? byWidth : Math.min(byWidth, view.h / page.h);
+  // Rounded down so the fitted page never overflows by a rounding pixel.
+  return clamp(Math.floor(s * 100) / 100, min, max);
+}
+
+/** Reads a typed page number; null unless it is a whole number from 1 to `count`. */
+export function parsePageInput(text: string, count: number): number | null {
+  const m = /^\s*(\d{1,6})\s*$/.exec(text);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= count ? n : null;
+}

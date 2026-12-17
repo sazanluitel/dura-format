@@ -638,6 +638,41 @@ main {
 }
 #pgInfo {
   font-variant-numeric: tabular-nums;
+  height: 28px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+#pgInfo:hover:not(:disabled) {
+  background: var(--soft);
+  color: var(--ink);
+}
+#pgGo {
+  font: inherit;
+  font-size: 12.5px;
+  width: 64px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--acc);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  outline: none;
+}
+.menu.up {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+.menu kbd {
+  margin-left: auto;
+  padding-left: 18px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--faint);
 }
 /* Text PDF / Scanned PDF; a pulsing placeholder while the pages are being checked. */
 .kind {
@@ -770,6 +805,117 @@ main {
 }
 .pg > canvas {
   display: block;
+}
+
+/* Text layer: the page's text, invisible over the picture, for selecting, copying and Find.
+   Adapted from pdf.js web/pdf_viewer.css (Apache-2.0). */
+.pg {
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+}
+.textLayer {
+  color-scheme: only light;
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  caret-color: CanvasText;
+  z-index: 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer span,
+.textLayer br {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  cursor: text;
+  transform-origin: 0% 0%;
+  user-select: text;
+}
+.textLayer > :not(.markedContent):not(.endOfContent),
+.textLayer .markedContent span:not(.markedContent) {
+  z-index: 1;
+  --font-height: 0;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  --scale-x: 1;
+  --rotate: 0deg;
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+.textLayer .markedContent {
+  display: contents;
+}
+.textLayer ::selection {
+  background: rgba(37, 99, 235, 0.3);
+  color: transparent;
+}
+.textLayer br::selection {
+  background: transparent;
+}
+/* Fills the page below the text while selecting, so a drag past the last line does not select the whole UI. */
+.textLayer .endOfContent {
+  display: block;
+  position: absolute;
+  inset: 100% 0 0;
+  z-index: 0;
+  cursor: default;
+  user-select: none;
+}
+.textLayer.selecting .endOfContent {
+  top: 0;
+}
+.textLayer[data-main-rotation='90'] {
+  transform: rotate(90deg) translateY(-100%);
+}
+.textLayer[data-main-rotation='180'] {
+  transform: rotate(180deg) translate(-100%, -100%);
+}
+.textLayer[data-main-rotation='270'] {
+  transform: rotate(270deg) translateX(-100%);
+}
+/* Find matches */
+.textLayer mark {
+  position: static;
+  color: transparent;
+  background: rgba(250, 204, 21, 0.5);
+  border-radius: 2px;
+  margin: -1px;
+  padding: 1px;
+}
+.textLayer mark.cur {
+  background: rgba(234, 88, 12, 0.55);
+}
+.links {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.lnk {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 2px;
+}
+.lnk:hover {
+  background: rgba(37, 99, 235, 0.08);
+  outline: 1px solid rgba(37, 99, 235, 0.45);
+}
+/* Text and links only react in Select; other tools and a carried image use the page as before. */
+#pages.draw .textLayer,
+#pages.text .textLayer,
+#pages.placing .textLayer,
+#pages.draw .links .lnk,
+#pages.text .links .lnk,
+#pages.placing .links .lnk {
+  pointer-events: none;
 }
 
 /* Loading placeholder: grey text lines shown until a page has been drawn. */

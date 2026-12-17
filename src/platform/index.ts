@@ -41,6 +41,8 @@ export interface Platform {
    * or the user refused access); rejects when the file is gone or unreadable.
    */
   reopen(origin: FileOrigin): Promise<OpenedFile | null>;
+  /** Opens a web or mail link from a PDF in the default browser or mail app. */
+  openLink(url: string): Promise<void>;
   /** Opens the system print dialog for a PDF. */
   printPdf(bytes: Uint8Array): Promise<void>;
 }

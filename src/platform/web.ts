@@ -193,6 +193,10 @@ export function createWebPlatform(): Platform {
       },
     }),
     reopen: async (origin) => (origin.handle ? readHandle(origin.handle) : null),
+    openLink: async (url) => {
+      // noopener: the PDF's page gets no handle back to this app.
+      window.open(url, '_blank', 'noopener,noreferrer');
+    },
     printPdf,
   };
 }

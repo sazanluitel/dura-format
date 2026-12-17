@@ -41,6 +41,12 @@ export function proxyOf(p: number): PDFPageProxy | undefined {
   return ref?.source.proxies[ref.index];
 }
 
+/** The page key of page `index` (zero-based) of `source`, or undefined if it has no such page. */
+export function keyOf(source: Source, index: number): number | undefined {
+  const k = refs.findIndex((r) => r.source === source && r.index === index);
+  return k < 0 ? undefined : k;
+}
+
 export const sourceList = (): readonly Source[] => sources;
 
 export const hasDocument = (): boolean => sources.length > 0;

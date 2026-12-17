@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { anchorScroll, clampScale, formatZoom, parseZoomInput, wheelFactor } from '../../src/viewer/zoomMath';
+import {
+  anchorScroll,
+  clampScale,
+  fitScale,
+  formatZoom,
+  parsePageInput,
+  parseZoomInput,
+  wheelFactor,
+} from '../../src/viewer/zoomMath';
 
 describe('typed zoom', () => {
   it('accepts numbers with or without %', () => {
@@ -61,5 +69,37 @@ describe('zoom anchor', () => {
   it('does not move when nothing changed', () => {
     const r = { left: 10, top: 20, width: 300, height: 400 };
     expect(anchorScroll(r, r, 50, 60)).toEqual({ dx: 0, dy: 0 });
+  });
+});
+
+describe('fit to the window', () => {
+  const a4 = { w: 595, h: 842 };
+  it('fits the width', () => {
+    expect(fitScale('width', a4, { w: 1190, h: 400 })).toBe(2);
+  });
+  it('fits the whole page, by whichever side is tighter', () => {
+    expect(fitScale('page', a4, { w: 1190, h: 842 })).toBe(1);
+    expect(fitScale('page', a4, { w: 595, h: 5000 })).toBe(1);
+  });
+  it('rounds down so the page never overflows', () => {
+    expect(fitScale('width', a4, { w: 700, h: 0 })).toBe(1.17);
+  });
+  it('stays within the zoom limits', () => {
+    expect(fitScale('width', a4, { w: 10000, h: 0 })).toBe(3);
+    expect(fitScale('page', a4, { w: 100, h: 100 })).toBe(0.5);
+  });
+  it('actual size is 100%, also for a broken page size', () => {
+    expect(fitScale('actual', a4, { w: 1, h: 1 })).toBe(1);
+    expect(fitScale('width', { w: 0, h: 0 }, { w: 800, h: 600 })).toBe(1);
+  });
+});
+
+describe('typed page number', () => {
+  it('accepts whole numbers within the document', () => {
+    expect(parsePageInput('1', 10)).toBe(1);
+    expect(parsePageInput(' 10 ', 10)).toBe(10);
+  });
+  it('rejects anything else', () => {
+    for (const bad of ['', '0', '11', '-1', '2.5', 'abc', '1-3']) expect(parsePageInput(bad, 10)).toBeNull();
   });
 });

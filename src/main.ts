@@ -12,6 +12,7 @@ import { fitPageTools, initViewer, openDocuments } from './viewer/viewer';
 import { initUnsavedTracking } from './document/unsaved';
 import { confirmReplace } from './document/replace';
 import { initHome } from './home/home';
+import { initNavigation } from './viewer/navigation';
 import { registerServiceWorker } from './pwa/register';
 import { initStatusBar, updatePageInfo } from './ui/statusbar';
 import { initViews } from './organize/view';
@@ -40,6 +41,7 @@ initViews();
 initTools();
 initSaveSelected();
 initHome();
+initNavigation();
 renderLib();
 void initLibrary();
 // Text boxes are measured on screen, so measure again once web fonts have loaded.
