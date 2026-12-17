@@ -174,3 +174,26 @@ test('the Pages panel stays open for the next PDF, and says when there are no bo
   await openPdf(page, fixture('three-pages.pdf'), 3);
   await expect(page.locator('#pnl-pages')).toBeHidden();
 });
+
+test('presentation shows one page at a time and returns to the last one shown', async ({ page }) => {
+  await openPdf(page, fixture('three-pages.pdf'), 3);
+  await page.locator('#bPresent').click();
+  const present = page.locator('#present');
+  await expect(present).toBeVisible();
+  await expect(page.locator('#presentInfo')).toHaveText('1 / 3');
+  await expect(present.locator('canvas')).toHaveCount(1);
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('#presentInfo')).toHaveText('2 / 3');
+  await page.keyboard.press('End');
+  await expect(page.locator('#presentInfo')).toHaveText('3 / 3');
+  await page.keyboard.press('Space');
+  await expect(page.locator('#presentInfo')).toHaveText('3 / 3');
+  await page.keyboard.press('ArrowLeft');
+  await expect(page.locator('#presentInfo')).toHaveText('2 / 3');
+  // Keys do not reach the editor while presenting: T would pick the text tool.
+  await page.keyboard.press('t');
+  await page.keyboard.press('Escape');
+  await expect(present).toBeHidden();
+  await expect(page.locator('#pgInfo')).toHaveText('Page 2 of 3');
+  await expect(page.locator('#annot')).toBeHidden();
+});
