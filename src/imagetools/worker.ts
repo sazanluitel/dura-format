@@ -2,57 +2,9 @@
  * Decodes, turns, resizes and encodes images off the main thread, so the window never freezes. Codecs
  * (jSquash: MozJPEG, libwebp, libavif, OxiPNG; Apache-2.0 and BSD) load the first time they are needed.
  */
-import jpegWasm from '@jsquash/jpeg/codec/enc/mozjpeg_enc.wasm?url';
-import webpWasm from '@jsquash/webp/codec/enc/webp_enc.wasm?url';
-import webpSimdWasm from '@jsquash/webp/codec/enc/webp_enc_simd.wasm?url';
-import avifWasm from '@jsquash/avif/codec/enc/avif_enc.wasm?url';
-import oxipngWasm from '@jsquash/oxipng/codec/pkg/squoosh_oxipng_bg.wasm?url';
-import resizeWasm from '@jsquash/resize/lib/resize/pkg/squoosh_resize_bg.wasm?url';
 import type { EncodeRequest, WorkerReply } from './protocol';
-import { outputSize, type OutFormat } from './options';
-
-type Encoder = (img: ImageData, quality: number) => Promise<ArrayBuffer>;
-
-const once = <T>(make: () => Promise<T>): (() => Promise<T>) => {
-  let p: Promise<T> | null = null;
-  return () => {
-    p ??= make().catch((err: unknown) => {
-      p = null;
-      throw err;
-    });
-    return p;
-  };
-};
-
-const encoders: Record<OutFormat, () => Promise<Encoder>> = {
-  jpeg: once(async () => {
-    const m = await import('@jsquash/jpeg/encode.js');
-    await m.init({ locateFile: () => jpegWasm });
-    return (img, quality) => m.default(img, { quality });
-  }),
-  webp: once(async () => {
-    const m = await import('@jsquash/webp/encode.js');
-    await m.init({ locateFile: (p: string) => (p.includes('simd') ? webpSimdWasm : webpWasm) });
-    return (img, quality) => m.default(img, { quality });
-  }),
-  avif: once(async () => {
-    const m = await import('@jsquash/avif/encode.js');
-    await m.init({ locateFile: () => avifWasm });
-    // Speed 6 of 10: a good balance; slower settings take minutes on large photos for little gain.
-    return (img, quality) => m.default(img, { quality, speed: 6 });
-  }),
-  png: once(async () => {
-    const m = await import('@jsquash/oxipng/optimise.js');
-    await m.init(oxipngWasm);
-    return (img) => m.default(img, { level: 2, optimiseAlpha: true });
-  }),
-};
-
-const resizer = once(async () => {
-  const m = await import('@jsquash/resize');
-  await m.initResize(resizeWasm);
-  return m.default;
-});
+import { outputSize } from './options';
+import { encoders, resizer } from './codecs';
 
 /**
  * Decoding a large photo is the slowest step, and the target-size search encodes the same picture many
