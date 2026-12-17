@@ -1,8 +1,8 @@
 import { byId } from './dom';
 
-export type PanelId = 'tools' | 'sign' | 'settings';
+export type PanelId = 'pages' | 'tools' | 'sign' | 'settings';
 
-const PANELS: readonly PanelId[] = ['tools', 'sign', 'settings'];
+const PANELS: readonly PanelId[] = ['pages', 'tools', 'sign', 'settings'];
 
 // Everything starts hidden: the document gets the whole window until a panel or the tools are asked for.
 let panel: PanelId | null = null;
@@ -34,6 +34,14 @@ function syncPanels(): void {
   }
   // The pages get narrower or wider, so the page tools may need to tuck in or out.
   onLayoutChange();
+  for (const fn of panelListeners) fn(panel);
+}
+
+const panelListeners = new Set<(panel: PanelId | null) => void>();
+
+/** Runs after a panel opened or closed (null: none is open). */
+export function onPanelChange(fn: (panel: PanelId | null) => void): void {
+  panelListeners.add(fn);
 }
 
 export function openPanel(id: PanelId): void {

@@ -25,6 +25,18 @@
           <path d="M6 10v10h12V10M10 20v-5h4v5" /></svg
         ><span>Home</span>
       </button>
+      <button
+        class="rb"
+        id="rPages"
+        data-panel="pages"
+        title="Page thumbnails and bookmarks"
+        aria-pressed="false"
+      >
+        <svg viewBox="0 0 24 24">
+          <rect x="4" y="3" width="10" height="13" rx="1.5" />
+          <path d="M8 20h10a2 2 0 0 0 2-2V7" /></svg
+        ><span>Pages</span>
+      </button>
       <button class="rb" id="rTools" data-panel="tools" title="All tools" aria-pressed="false">
         <svg viewBox="0 0 24 24">
           <rect x="4" y="4" width="7" height="7" rx="1.5" />
@@ -66,6 +78,19 @@
       </button>
     </nav>
     <aside id="panel" hidden>
+      <section class="pnl" id="pnl-pages" hidden>
+        <header class="ph">
+          <span class="seg" role="tablist" aria-label="Show">
+            <button id="tabThumbs" role="tab" aria-controls="thumbList">Thumbnails</button
+            ><button id="tabMarks" role="tab" aria-controls="markList">Bookmarks</button>
+          </span>
+          <button class="ib sm" data-close title="Close panel" aria-label="Close panel">
+            <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
+        </header>
+        <div class="side plist" id="thumbList" role="tabpanel" aria-label="Page thumbnails"></div>
+        <div class="side mlist" id="markList" role="tabpanel" aria-label="Bookmarks" hidden></div>
+      </section>
       <section class="pnl" id="pnl-tools" hidden>
         <header class="ph">
           <h2>All tools</h2>

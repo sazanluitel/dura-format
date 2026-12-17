@@ -285,6 +285,116 @@ aside {
   overflow-y: auto;
   flex: 1;
 }
+/* Pages panel: thumbnails and bookmarks */
+.plist {
+  align-items: center;
+  gap: 10px;
+  padding: 14px 10px 24px;
+}
+.pthumb {
+  height: auto;
+  padding: 8px 10px 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  flex-direction: column;
+  gap: 6px;
+  flex: none;
+}
+.pthumb:hover:not(:disabled) {
+  background: var(--soft);
+}
+.ptpg {
+  display: block;
+  position: relative;
+  background: #fff;
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.12),
+    0 0 0 1px rgba(0, 0, 0, 0.04);
+}
+.ptpg canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.pthumb:not(.ready) .ptpg {
+  background: var(--skel);
+}
+.pthumb.cur .ptpg {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
+}
+.ptn {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--mute);
+}
+.pthumb.cur .ptn {
+  color: var(--acc);
+  font-weight: 600;
+}
+.mlist {
+  gap: 2px;
+  padding: 10px 8px 24px;
+}
+.mlist ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.mlist ul ul {
+  padding-left: 16px;
+}
+.mlist h3 {
+  margin: 12px 8px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.mrow {
+  display: flex;
+  align-items: flex-start;
+}
+.mtog {
+  width: 24px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--mute);
+  flex: none;
+}
+.mtog svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.15s;
+}
+.mtog[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.mtog.leaf {
+  visibility: hidden;
+}
+.mgo {
+  flex: 1;
+  height: auto;
+  min-height: 30px;
+  padding: 5px 8px;
+  border: 0;
+  background: transparent;
+  justify-content: flex-start;
+  text-align: left;
+  font-weight: 400;
+  font-size: 13px;
+  line-height: 1.35;
+}
+.mgo:hover:not(:disabled) {
+  background: var(--soft);
+}
+.mnone {
+  margin: 8px;
+  color: var(--mute);
+}
 .side {
   padding: 16px 18px;
   display: flex;
@@ -524,7 +634,8 @@ main {
 .findbar {
   position: absolute;
   top: calc(100% + 8px);
-  right: 14px;
+  /* Clear of the page tools column beside the page. */
+  right: 76px;
   z-index: 12;
   display: flex;
   align-items: center;

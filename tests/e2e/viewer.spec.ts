@@ -127,3 +127,50 @@ test('find follows page changes', async ({ page }) => {
   await page.locator('#bUndo').click();
   await expect(page.locator('#findCount')).toHaveText(/of 5$/);
 });
+
+test('page thumbnails show every page and go to it', async ({ page }) => {
+  await openPdf(page, fixture('ten-pages.pdf'), 10);
+  await page.locator('#rPages').click();
+  const thumbs = page.locator('#thumbList .pthumb');
+  await expect(thumbs).toHaveCount(10);
+  await expect(thumbs.first()).toHaveClass(/cur/);
+  await expect(thumbs.first()).toHaveClass(/ready/);
+  await thumbs.nth(5).click();
+  await expect(page.locator('#pgInfo')).toHaveText('Page 6 of 10');
+  await expect(thumbs.nth(5)).toHaveClass(/cur/);
+
+  // Thumbnails follow page changes.
+  await page.locator('.pg[data-i="0"] [data-a="del"]').click();
+  await expect(thumbs).toHaveCount(9);
+  await expect(thumbs.first().locator('.ptn')).toHaveText('1');
+});
+
+test('bookmarks open their place in the document', async ({ page }) => {
+  await openPdf(page, fixture('navigation.pdf'), 3);
+  await page.locator('#rPages').click();
+  await page.locator('#tabMarks').click();
+  const marks = page.locator('#markList .mgo');
+  await expect(marks).toHaveText(['Chapter one', 'Chapter two', 'Section 2.1']);
+  await expect(marks.nth(2)).toBeHidden();
+  await page.locator('#markList .mtog[aria-expanded]').click();
+  await marks.nth(2).click();
+  await expect(page.locator('#pgInfo')).toHaveText('Page 3 of 3');
+  await marks.first().click();
+  await expect(page.locator('#pgInfo')).toHaveText('Page 1 of 3');
+});
+
+test('the Pages panel stays open for the next PDF, and says when there are no bookmarks', async ({
+  page,
+}) => {
+  await openPdf(page, fixture('navigation.pdf'), 3);
+  await page.locator('#rPages').click();
+  await page.locator('#tabMarks').click();
+  await page.reload();
+  await openPdf(page, fixture('three-pages.pdf'), 3);
+  await expect(page.locator('#pnl-pages')).toBeVisible();
+  await expect(page.locator('#markList .mnone')).toHaveText('This PDF has no bookmarks.');
+  await page.locator('#pnl-pages [data-close]').click();
+  await page.reload();
+  await openPdf(page, fixture('three-pages.pdf'), 3);
+  await expect(page.locator('#pnl-pages')).toBeHidden();
+});

@@ -14,6 +14,7 @@ import { confirmReplace } from './document/replace';
 import { initHome } from './home/home';
 import { initNavigation } from './viewer/navigation';
 import { initFind } from './viewer/find';
+import { initSidePanel } from './viewer/sidePanel';
 import { registerServiceWorker } from './pwa/register';
 import { initStatusBar, updatePageInfo } from './ui/statusbar';
 import { initViews } from './organize/view';
@@ -44,6 +45,7 @@ initSaveSelected();
 initHome();
 initNavigation();
 initFind();
+initSidePanel();
 renderLib();
 void initLibrary();
 // Text boxes are measured on screen, so measure again once web fonts have loaded.

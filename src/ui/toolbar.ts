@@ -54,6 +54,7 @@ export function ui(): void {
   byId('docName').title = docName;
   document.title = hasDocument() ? `${S.name} - Dura Format` : 'Dura Format';
   syncHome(hasDocument(), S.name);
+  byId<HTMLButtonElement>('rPages').disabled = !hasDocument();
   syncAnnotate(
     isAnnotateOpen() || S.tool !== 'select' || !!txt,
     hasDocument() && viewMode() !== 'grid' && !homeShown(hasDocument()),
