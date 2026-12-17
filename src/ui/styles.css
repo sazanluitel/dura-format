@@ -2202,3 +2202,11 @@ main:not(.grid) .go {
     transition: none !important;
   }
 }
+.pwerr {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--red);
+}
+#pwDlg .fname {
+  margin-top: 12px;
+}

@@ -7,9 +7,10 @@ GlobalWorkerOptions.workerSrc = workerUrl;
 const assetBase = new URL(`${import.meta.env.BASE_URL}pdfjs/`, document.baseURI).href;
 
 /** Loads a PDF for display. pdf.js transfers the buffer to its worker, so pass a copy you no longer need. */
-export function loadPdf(data: Uint8Array): Promise<PDFDocumentProxy> {
+export function loadPdf(data: Uint8Array, password?: string): Promise<PDFDocumentProxy> {
   return getDocument({
     data,
+    password,
     cMapUrl: `${assetBase}cmaps/`,
     cMapPacked: true,
     standardFontDataUrl: `${assetBase}standard_fonts/`,

@@ -62,7 +62,8 @@ async function remember(files: readonly OpenedFile[]): Promise<void> {
       path: f.origin?.path,
       handle: f.origin?.handle,
       pages: src?.proxies.length,
-      thumb: src && i < MAX_THUMBS_PER_OPEN ? await renderThumb(src.proxies[0]!) : undefined,
+      // A protected PDF's first page must not sit unencrypted in the browser's storage.
+      thumb: src && !src.locked && i < MAX_THUMBS_PER_OPEN ? await renderThumb(src.proxies[0]!) : undefined,
     };
     const next = upsertRecent(recent, entry);
     const kept = new Set(next.map((e) => e.id));

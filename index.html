@@ -535,6 +535,20 @@
         </div>
       </form>
     </dialog>
+    <dialog id="pwDlg" class="dlg" aria-labelledby="pwTitle" aria-describedby="pwText">
+      <form method="dialog" id="pwForm">
+        <h2 id="pwTitle">Password needed</h2>
+        <p id="pwText" class="hint"></p>
+        <label class="fld fname"
+          ><input id="pwInput" type="password" aria-label="Password" autocomplete="off" spellcheck="false"
+        /></label>
+        <p id="pwErr" class="pwerr" aria-live="assertive" hidden>Wrong password. Try again.</p>
+        <div class="acts">
+          <button type="button" id="pwCancel">Cancel</button>
+          <button value="ok" class="primary" id="pwOk">Open</button>
+        </div>
+      </form>
+    </dialog>
     <dialog id="confirmDlg" class="dlg" aria-labelledby="cfTitle" aria-describedby="cfText">
       <form method="dialog">
         <h2 id="cfTitle"></h2>

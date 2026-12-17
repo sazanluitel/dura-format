@@ -125,10 +125,22 @@ async function assemble(
  * The first opened file is the base, so its metadata, outline and form fields are kept; pages of other
  * files are copied in. Pages of the base that are not listed are dropped.
  */
+/**
+ * pdf-lib cannot decrypt, so a PDF opened with a password would be saved as unreadable pages.
+ * Saving as images (pdf.js) still works and is what the message suggests.
+ */
+function refuseLocked(order: readonly number[]): void {
+  if (order.some((p) => pageRef(p)?.source.locked))
+    throw new Error(
+      'this PDF is protected by a password, and saving it as a PDF is not supported yet. Save as JPG or PNG works',
+    );
+}
+
 export async function buildPdf(order: readonly number[] = S.pord): Promise<Uint8Array> {
   const base = sourceList()[0];
   if (!base) throw new Error('No PDF is open');
   checkOrder(order);
+  refuseLocked(order);
   const lib = await loadPdfLib();
   await loadTextFonts();
   const doc = await lib.PDFDocument.load(base.bytes, { ignoreEncryption: true });
@@ -157,7 +169,10 @@ export async function buildPdf(order: readonly number[] = S.pord): Promise<Uint8
 export async function* buildParts(parts: readonly (readonly number[])[]): AsyncGenerator<Uint8Array> {
   if (!sourceList().length) throw new Error('No PDF is open');
   if (!parts.length) throw new Error('There are no parts to save');
-  for (const order of parts) checkOrder(order);
+  for (const order of parts) {
+    checkOrder(order);
+    refuseLocked(order);
+  }
   const lib = await loadPdfLib();
   await loadTextFonts();
   const loaded = new Map<Source, PdfDoc>();

@@ -9,7 +9,9 @@ import { forgetPointer, hideGhost, moveGhost, setPlace } from '../library/carry'
 import { renderLib } from '../library/library';
 import { pageAction, type PageAction } from '../pages/pageActions';
 import type { OpenedFile } from '../platform';
+import { PasswordException, PasswordResponses, type PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdf } from './pdfjs';
+import { askPassword } from '../ui/password';
 import { anchorScroll, clampScale } from './zoomMath';
 import { updatePageInfo } from '../ui/statusbar';
 import { documentChanged, documentOpened } from '../events';
@@ -68,12 +70,31 @@ function showOpening(): () => void {
 
 type LoadedFile = Omit<Source, 'id'>;
 
+/** The user closed the password question: not an error, nothing to report. */
+class OpenCancelled extends Error {}
+
+/** Loads a PDF, asking for its password (again, if a wrong one was typed) when it has one. */
+async function loadWithPassword(file: OpenedFile): Promise<{ pdf: PDFDocumentProxy; locked: boolean }> {
+  let password: string | undefined;
+  for (;;) {
+    try {
+      return { pdf: await loadPdf(file.bytes.slice(), password), locked: password !== undefined };
+    } catch (err) {
+      if (!(err instanceof PasswordException)) throw err;
+      const wrong = err.code === PasswordResponses.INCORRECT_PASSWORD;
+      const typed = await askPassword(file.name || 'This PDF', wrong);
+      if (typed === null) throw new OpenCancelled(`${file.name} was not opened`);
+      password = typed;
+    }
+  }
+}
+
 async function loadFile(file: OpenedFile): Promise<LoadedFile> {
-  const pdf = await loadPdf(file.bytes.slice());
+  const { pdf, locked } = await loadWithPassword(file);
   try {
     // Page sizes are needed up front so every page gets a placeholder of the right size.
     const proxies = await Promise.all(Array.from({ length: pdf.numPages }, (_, i) => pdf.getPage(i + 1)));
-    return { name: file.name || 'document.pdf', bytes: file.bytes, pdf, proxies };
+    return { name: file.name || 'document.pdf', bytes: file.bytes, pdf, proxies, locked };
   } catch (e) {
     void pdf.loadingTask.destroy();
     throw e;
@@ -88,6 +109,7 @@ async function loadFiles(files: OpenedFile[]): Promise<LoadedFile[]> {
       loaded.push(await loadFile(f));
     } catch (e) {
       for (const l of loaded) void l.pdf.loadingTask.destroy();
+      if (e instanceof OpenCancelled) throw e;
       throw new OpenError(f.name, e);
     }
   }
@@ -157,8 +179,9 @@ export async function openDocuments(files: OpenedFile[], opts: { append?: boolea
         : `Opened ${pagesLabel(total)}`,
     );
   } catch (e) {
-    console.error(e);
     restore();
+    if (e instanceof OpenCancelled) return;
+    console.error(e);
     toast(e instanceof OpenError && files.length > 1 ? e.message : 'Could not open this PDF');
   } finally {
     byId('pages').removeAttribute('aria-busy');

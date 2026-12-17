@@ -8,6 +8,8 @@ export interface Source {
   pdf: PDFDocumentProxy;
   /** One per page of this file, in file order. */
   proxies: PDFPageProxy[];
+  /** Opened with a password: pdf-lib cannot decrypt it, so it cannot be saved as a PDF. */
+  locked?: boolean;
 }
 
 export interface PageRef {

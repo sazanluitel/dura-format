@@ -197,3 +197,47 @@ test('presentation shows one page at a time and returns to the last one shown', 
   await expect(page.locator('#pgInfo')).toHaveText('Page 2 of 3');
   await expect(page.locator('#annot')).toBeHidden();
 });
+
+test('a password-protected PDF asks for its password', async ({ page }) => {
+  if (await page.locator('#bOpenEmpty').isHidden()) await page.locator('#rHome').click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#bOpenEmpty').click();
+  await (await chooser).setFiles(fixture('password.pdf'));
+
+  const dlg = page.locator('#pwDlg');
+  await expect(dlg).toBeVisible();
+  await expect(page.locator('#pwErr')).toBeHidden();
+  await page.locator('#pwInput').fill('wrong');
+  await page.locator('#pwOk').click();
+  await expect(page.locator('#pwErr')).toBeVisible();
+  await expect(page.locator('#pwInput')).toHaveValue('');
+
+  await page.locator('#pwInput').fill('secret');
+  await page.keyboard.press('Enter');
+  await expect(dlg).toBeHidden();
+  await expect(page.locator('.pg')).toHaveCount(1);
+  await expect(textSpan(page, 1, 'Secret page')).toHaveCount(1);
+
+  // pdf-lib cannot decrypt, so saving as a PDF is refused with a clear reason.
+  await page.locator('#bSave').click();
+  await expect(page.locator('#toast')).toContainText('protected by a password');
+
+  // Its first page is not kept as a Recent thumbnail.
+  await page.locator('#rHome').click();
+  await expect(page.locator('#recentList li')).toHaveCount(1);
+  await expect(page.locator('#recentList .rthumb img')).toHaveCount(0);
+});
+
+test('cancelling the password leaves things as they were', async ({ page }) => {
+  await openPdf(page, fixture('navigation.pdf'), 3);
+  await page.locator('#rHome').click();
+  const chooser = page.waitForEvent('filechooser');
+  await page.locator('#bOpenEmpty').click();
+  await (await chooser).setFiles(fixture('password.pdf'));
+  await expect(page.locator('#pwDlg')).toBeVisible();
+  await page.locator('#pwCancel').click();
+  await expect(page.locator('#pwDlg')).toBeHidden();
+  await expect(page.locator('#toast')).not.toContainText('Could not open');
+  await page.locator('#homeBack').click();
+  await expect(page.locator('.pg')).toHaveCount(3);
+});
