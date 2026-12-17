@@ -16,6 +16,7 @@ import { initFind } from './viewer/find';
 import { initSidePanel } from './viewer/sidePanel';
 import { initPresent } from './viewer/present';
 import { initImageViewer } from './imageview/viewer';
+import { initImageTools } from './imagetools/panel';
 import { openAny, pickedFrom } from './document/openFiles';
 import { registerServiceWorker } from './pwa/register';
 import { initStatusBar, updatePageInfo } from './ui/statusbar';
@@ -50,6 +51,7 @@ initFind();
 initSidePanel();
 initPresent();
 initImageViewer();
+initImageTools();
 renderLib();
 void initLibrary();
 // Text boxes are measured on screen, so measure again once web fonts have loaded.

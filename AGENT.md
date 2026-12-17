@@ -159,7 +159,18 @@ A **Tools** card in the sidebar, above Images. All tools use the same page core 
 - **Info** (I, remembered as `df-iv-info`): name, type, size, dimensions, folder (desktop), and EXIF camera, lens, date taken, exposure, aperture, ISO, focal length, software (`exif.ts`, own parser with bounds checks; JPEG, PNG, WebP). **GPS is never shown until "Show location" is clicked**, again for every image.
 - **Slideshow** (F5 or the button): full screen, 5 s per image, loops; Space pauses, arrows move, click next, right-click previous, Esc ends.
 - **Recent:** the image that was opened (not the ones browsed to) is added to Recent with a preview and its size in pixels; reopening it on the desktop brings its folder again.
+- **Compress** opens the Compress and save panel (section 3.16).
 - Desktop folder access: Rust commands `folder_images` and `read_folder_image` (`src-tauri/src/folder.rs`) list and read image files next to a file the page may already read; names must be bare file names with an image extension, files over 200 MB are refused, and nothing is added to the persisted file scope.
+
+### 3.16 Image tools (added in Phase 9)
+`src/imagetools/`. In the image viewer, **Compress** opens a side panel (only one of Info / Compress is open); the Tools panel tiles **Compress images** and **Resize or convert images** ask for images first when none are shown.
+- **Format:** Same as original (JPEG, PNG, WebP and AVIF stay; GIF, BMP, SVG and ICO become PNG), JPEG, WebP, AVIF, PNG (lossless, packed with OxiPNG). JPEG puts transparent parts on white. GIF animations keep the first frame.
+- **Size**, two ways (user's request, 2026-12-17: "let the user feel how much to compress"): **Quality** slider 1 to 100 ("Smaller file" / "Better picture"), or **Size limit** ("Under 100 KB", typed in KB or MB, chips 50 KB / 100 KB / 200 KB / 500 KB / 1 MB). The size limit finds the highest quality that fits (binary search, quality 30 to 92); when even quality 30 is too large it makes the picture smaller in pixels and searches again, and says so. If it still cannot fit, it says "Could not get under …" and offers the smallest it made (`target.ts`).
+- **Resize:** keep size, long side in pixels, or percent; never enlarges. Rotate and flip from the viewer apply to the copy.
+- **Live preview:** every change re-encodes (after 250 ms) and the stage shows the original left and the copy right of a draggable split line (arrows move it when focused). The result box shows both sizes, pixel sizes, format, quality and the change in percent; it warns when the copy would be larger.
+- **Save copy** (`<name>-compressed.<ext>`), **Save all N images** (the whole set with the same settings, through `saveMany`: one folder on the desktop, downloads on the web; Cancel stops it), and **Remove location only** (JPEG, PNG, WebP: removes EXIF, GPS, XMP, IPTC, comments and text chunks byte for byte without touching the picture, keeps the rotation; `strip.ts`, saved as `<name>-clean.<ext>`). Re-encoded copies never carry camera details either. The original is never changed.
+- Codecs: jSquash (Apache-2.0; MozJPEG, libwebp, libavif, OxiPNG and the Lanczos resizer, all permissive), in a module Web Worker (`worker.ts`), loaded the first time a format is used. Jobs run one at a time; the last decoded picture is kept so the size-limit search does not decode again. Cancel terminates the worker (the only way to stop a long AVIF encode). Photos are decoded by the browser with their EXIF rotation applied; SVGs are drawn on the page and sent as pixels.
+- Settings are remembered (`df-imgtools`). The offline cache leaves out codec variants the app never loads (multi-threaded AVIF, unused resizers): `scripts/pwa/precache.mjs`.
 
 ---
 
@@ -384,7 +395,7 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 - [x] Phase 8: Image viewer (done 2026-12-17). See section 3.15. 27 new unit tests (format, EXIF, view maths, which view is shown), 9 e2e tests (`imageview.spec.ts`), 3 Rust tests. Decisions: the viewer is a layer over the PDF instead of replacing it, so nothing is lost and no "unsaved changes" question is needed; arrows stop at the ends, the slideshow loops.
   - Windows: images are offered under "Open with" and in Default apps (`hooks.nsh`, ProgId `DuraFormat.Image`), but **not** put in Tauri's `fileAssociations`, which would make Dura Format the handler for image types that have no choice yet. No "Set as default" prompt for images: one prompt (PDFs) is enough; ask the user if they want one. macOS and Linux do not register images yet.
   - Not verified: Open with for images on an installed desktop build, and the web app's image file handler (needs an installed PWA).
-- [ ] Phase 9: Image tools
+- [x] Phase 9: Image tools (done 2026-12-17). See section 3.16. jSquash added (user approved: "use the best version you need"): `@jsquash/jpeg` 1.6.0, `png` 3.1.1, `oxipng` 2.3.0, `webp` 1.5.0, `avif` 2.1.1, `resize` 2.1.1. 18 new unit tests (settings, size-limit search, metadata removal), 6 e2e tests (`imagetools.spec.ts`). **Crop is not done yet** (needs its own on-image UI); everything else in the plan is.
 - [ ] Phase 10: PDF tools
 
 ## 10. Open decisions (ask the user when you reach them)

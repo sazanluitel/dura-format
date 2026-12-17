@@ -19,6 +19,8 @@ const SAVE_FILTERS: Record<string, DialogFilter> = {
   pdf: PDF_FILTER,
   jpg: { name: 'JPEG image', extensions: ['jpg', 'jpeg'] },
   png: { name: 'PNG image', extensions: ['png'] },
+  webp: { name: 'WebP image', extensions: ['webp'] },
+  avif: { name: 'AVIF image', extensions: ['avif'] },
   docx: { name: 'Word document', extensions: ['docx'] },
   xlsx: { name: 'Excel workbook', extensions: ['xlsx'] },
 };

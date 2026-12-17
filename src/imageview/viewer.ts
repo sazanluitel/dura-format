@@ -29,6 +29,7 @@ const IMAGE_ICON =
   '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>';
 
 let set: PickedFile[] = [];
+let setId = 0;
 let index = 0;
 // Bumped on every navigation, so a slow read or decode of an image left behind is dropped.
 let token = 0;
@@ -55,6 +56,90 @@ let thumbJobs = 0;
 
 const shown = (): boolean => imageShown(hasDocument());
 
+// Before/after comparison: the compressed copy is shown right of a divider, over the original.
+let compareUrl: string | null = null;
+let split = 0.5;
+
+export type ViewerChange = 'image' | 'view' | 'closed' | 'side';
+const changeListeners = new Set<(c: ViewerChange) => void>();
+
+/** Runs when another image is shown, it is turned or flipped, the viewer closes, or a side panel opens. */
+export function onViewerChange(fn: (c: ViewerChange) => void): void {
+  changeListeners.add(fn);
+}
+
+function changed(c: ViewerChange): void {
+  for (const fn of changeListeners) {
+    try {
+      fn(c);
+    } catch (err) {
+      console.error('An image viewer listener failed', err);
+    }
+  }
+}
+
+export interface CurrentImage {
+  /** Different for every shown image of every opened set. */
+  key: string;
+  source: PickedFile;
+  index: number;
+  read(): Promise<Uint8Array>;
+  kind: ImageKind;
+  width: number;
+  height: number;
+  turns: number;
+  flipX: boolean;
+  flipY: boolean;
+  /** The decoded picture on screen (used to draw SVGs, which the worker cannot decode). */
+  element: HTMLImageElement;
+  hasExif: boolean;
+}
+
+export function currentImage(): CurrentImage | null {
+  const src = set[index];
+  if (!current || !src) return null;
+  const i = index;
+  return {
+    key: `${setId}:${i}`,
+    source: src,
+    index: i,
+    read: () => bytesOf(i),
+    kind: current.kind,
+    width: current.width,
+    height: current.height,
+    turns,
+    flipX,
+    flipY,
+    element: byId<HTMLImageElement>('ivImg'),
+    hasExif: current.exif !== null,
+  };
+}
+
+export const imageList = (): readonly PickedFile[] => set;
+
+/** Shows `url` (a compressed copy) beside the original, split by a draggable line; null ends it. */
+export function setCompare(url: string | null): void {
+  compareUrl = url;
+  const after = byId<HTMLImageElement>('ivAfter');
+  if (url) after.src = url;
+  else after.removeAttribute('src');
+  layout();
+}
+
+function layoutCompare(tw: number, th: number, sw: number): void {
+  const on = !!compareUrl && !!current && !slideshow;
+  byId('ivAfterWrap').hidden = !on;
+  byId('ivSplit').hidden = !on;
+  if (!on) return;
+  const after = byId('ivAfter');
+  after.style.width = `${tw * view.scale}px`;
+  after.style.height = `${th * view.scale}px`;
+  after.style.transform = `translate(-50%, -50%) translate(${view.x}px, ${view.y}px)`;
+  const x = Math.round(sw * split);
+  byId('ivAfterWrap').style.clipPath = `inset(0 0 0 ${x}px)`;
+  byId('ivSplit').style.left = `${x}px`;
+}
+
 function bytesOf(i: number): Promise<Uint8Array> {
   let p = cache.get(i);
   if (!p) {
@@ -77,6 +162,7 @@ function layout(): void {
   if (!current) {
     img.hidden = check.hidden = true;
     byId('ivZoom').textContent = '';
+    byId('ivAfterWrap').hidden = byId('ivSplit').hidden = true;
     return;
   }
   img.hidden = check.hidden = false;
@@ -99,6 +185,7 @@ function layout(): void {
     !slideshow && (tw * view.scale > sw + 0.5 || th * view.scale > sh + 0.5),
   );
   byId('ivZoom').textContent = `${Math.round(view.scale * 100)}%`;
+  layoutCompare(tw, th, sw);
 }
 
 function zoomTo(scale: number, px = 0, py = 0): void {
@@ -117,6 +204,14 @@ function rotate(by: 1 | -1): void {
   turns = (turns + by + 4) % 4;
   // A turned image usually needs a different fit; a zoomed one keeps its zoom.
   layout();
+  changed('view');
+}
+
+function flip(axis: 'x' | 'y'): void {
+  if (axis === 'x') flipX = !flipX;
+  else flipY = !flipY;
+  layout();
+  changed('view');
 }
 
 function updateChrome(): void {
@@ -191,17 +286,34 @@ function showGps(): void {
   byId('ivGpsShow').hidden = true;
 }
 
-function setInfoOpen(on: boolean): void {
-  byId('ivInfo').hidden = !on;
-  const b = byId('ivInfoB');
-  b.classList.toggle('on', on);
-  b.setAttribute('aria-pressed', String(on));
+export type SidePanel = 'info' | 'edit';
+
+export const sideOpen = (which: SidePanel): boolean =>
+  !byId(which === 'info' ? 'ivInfo' : 'ivEdit').hasAttribute('hidden');
+
+/** One side panel at a time: Info or Compress and save. */
+export function setSide(which: SidePanel | null): void {
+  for (const [id, btn, name] of [
+    ['ivInfo', 'ivInfoB', 'info'],
+    ['ivEdit', 'ivEditB', 'edit'],
+  ] as const) {
+    const on = which === name;
+    byId(id).hidden = !on;
+    byId(btn).classList.toggle('on', on);
+    byId(btn).setAttribute('aria-pressed', String(on));
+  }
+  if (which !== 'edit') setCompare(null);
   try {
-    localStorage.setItem(INFO_KEY, on ? '1' : '0');
+    localStorage.setItem(INFO_KEY, which === 'info' ? '1' : '0');
   } catch (err) {
     console.warn('Could not remember the Info panel setting', err);
   }
   layout();
+  changed('side');
+}
+
+function setInfoOpen(on: boolean): void {
+  setSide(on ? 'info' : null);
 }
 
 function release(): void {
@@ -212,6 +324,7 @@ function release(): void {
 
 function fail(message: string, kind: ImageKind | null, bytes: number | undefined): void {
   release();
+  setCompare(null);
   byId('ivMsg').textContent = message;
   byId('ivMsg').hidden = false;
   layout();
@@ -221,6 +334,7 @@ function fail(message: string, kind: ImageKind | null, bytes: number | undefined
       .filter(Boolean)
       .join(' · ');
   schedule();
+  changed('image');
 }
 
 async function recentThumb(img: HTMLImageElement, w: number, h: number): Promise<Blob | undefined> {
@@ -298,6 +412,7 @@ async function show(i: number): Promise<void> {
     return;
   }
   release();
+  setCompare(null);
   byId('ivImg').replaceWith(img);
   byId('ivMsg').hidden = true;
   // An SVG without its own size reports 0; give it a size that can be zoomed from.
@@ -312,6 +427,7 @@ async function show(i: number): Promise<void> {
   fitting = true;
   layout();
   renderInfo();
+  changed('image');
   if (!announced) {
     announced = true;
     remember(src, img, current);
@@ -454,6 +570,7 @@ export function openImages(sources: PickedFile[], start = 0): void {
   release();
   cache.clear();
   set = sources;
+  setId++;
   index = Math.max(0, Math.min(sources.length - 1, start));
   announced = false;
   setHomeWanted(false);
@@ -476,8 +593,10 @@ export function closeImages(): void {
   set = [];
   byId('ivStrip').replaceChildren();
   byId('ivMsg').hidden = true;
+  setCompare(null);
   setImageView(null);
   ui();
+  changed('closed');
 }
 
 const BLOCKED_WITH_MOD = new Set(['s', 'p', 'f', 'g', 'z', 'y', 'o']);
@@ -490,6 +609,9 @@ function onKey(e: KeyboardEvent): void {
   if (!shown()) return;
   const target = e.target as HTMLElement;
   if (target.closest('dialog') || target.matches('input,select,textarea') || target.isContentEditable) return;
+  // The split line moves with arrows itself; a focused button takes Space and Enter as a click.
+  if (target.closest('.ivsplit') || ((e.key === ' ' || e.key === 'Enter') && target.closest('button')))
+    return;
   e.stopImmediatePropagation();
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key;
@@ -516,16 +638,33 @@ function onKey(e: KeyboardEvent): void {
       schedule();
     } else go(1);
   } else if (low === 'r') rotate(e.shiftKey ? -1 : 1);
-  else if (low === 'h') {
-    flipX = !flipX;
-    layout();
-  } else if (low === 'v') {
-    flipY = !flipY;
-    layout();
-  } else if (low === 'i') setInfoOpen(byId('ivInfo').hasAttribute('hidden'));
+  else if (low === 'h') flip('x');
+  else if (low === 'v') flip('y');
+  else if (low === 'i') setInfoOpen(!sideOpen('info'));
   else handled = false;
   if (handled) e.preventDefault();
   if (slideshow) wake();
+}
+
+function initSplit(): void {
+  const handle = byId('ivSplit');
+  handle.addEventListener('pointerdown', (e) => {
+    e.stopPropagation();
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!handle.hasPointerCapture(e.pointerId)) return;
+    const r = byId('ivStage').getBoundingClientRect();
+    split = Math.min(0.98, Math.max(0.02, (e.clientX - r.left) / r.width));
+    layout();
+  });
+  handle.addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    e.stopPropagation();
+    split = Math.min(0.98, Math.max(0.02, split + (e.key === 'ArrowLeft' ? -0.05 : 0.05)));
+    layout();
+  });
 }
 
 function initPointer(): void {
@@ -542,7 +681,7 @@ function initPointer(): void {
   };
 
   stage.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('.ivnav')) return;
+    if ((e.target as Element).closest('.ivnav, .ivsplit')) return;
     if (slideshow) {
       if (e.button === 0) go(1, true);
       return;
@@ -619,20 +758,17 @@ export function initImageViewer(): void {
   byId('ivNext').onclick = () => go(1);
   byId('ivRotL').onclick = () => rotate(-1);
   byId('ivRotR').onclick = () => rotate(1);
-  byId('ivFlipH').onclick = () => {
-    flipX = !flipX;
-    layout();
-  };
-  byId('ivFlipV').onclick = () => {
-    flipY = !flipY;
-    layout();
-  };
+  byId('ivFlipH').onclick = () => flip('x');
+  byId('ivFlipV').onclick = () => flip('y');
   byId('ivIn').onclick = () => zoomTo(stepScale(view.scale, 1));
   byId('ivOut').onclick = () => zoomTo(stepScale(view.scale, -1));
   byId('ivFit').onclick = fit;
   byId('ivActual').onclick = () => zoomTo(1);
   byId('ivShowB').onclick = () => void startSlideshow();
-  byId('ivInfoB').onclick = () => setInfoOpen(byId('ivInfo').hasAttribute('hidden'));
+  byId('ivInfoB').onclick = () => setInfoOpen(!sideOpen('info'));
+  byId('ivEditB').onclick = () => setSide(sideOpen('edit') ? null : 'edit');
+  byId('ivEditClose').onclick = () => setSide(null);
+  initSplit();
   byId('ivInfoClose').onclick = () => setInfoOpen(false);
   byId('ivGpsShow').onclick = showGps;
   let infoWanted = false;
@@ -658,7 +794,7 @@ export function initImageViewer(): void {
   byId('pnl-tools').addEventListener(
     'click',
     (e) => {
-      if (shown() && (e.target as Element).closest('.tgrid button')) closeImages();
+      if (shown() && (e.target as Element).closest('.tgrid button:not([data-images])')) closeImages();
     },
     true,
   );

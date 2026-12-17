@@ -7,6 +7,12 @@ import { createHash } from 'node:crypto';
  * @param {string[]} files
  * @returns {string[]}
  */
+/**
+ * Codec variants the app never loads: the multi-threaded AVIF encoder needs a cross-origin isolated page,
+ * which this app is not, and the hqx and magic-kernel resizers are not used. About 3.7 MB left out.
+ */
+const UNUSED_CODECS = /(^|\/)(avif_enc_mt|workerHelpers|squooshhqx|jsquash_magic_kernel)[^/]*$/;
+
 export function precacheFiles(files) {
   return files
     .map((f) => f.replace(/\\/g, '/'))
@@ -16,6 +22,7 @@ export function precacheFiles(files) {
         !/\.woff$/i.test(f) &&
         !/(^|\/)LICENSE[^/]*$/.test(f) &&
         !/(^|\/)\./.test(f) &&
+        !UNUSED_CODECS.test(f) &&
         f !== 'sw.js',
     )
     .sort();

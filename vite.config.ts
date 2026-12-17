@@ -22,6 +22,8 @@ export default defineConfig({
   optimizeDeps: {
     include: ['pdfjs-dist', 'pdf-lib'],
   },
+  // ES module workers can load the image codecs on demand (code splitting).
+  worker: { format: 'es' },
   server: {
     // Rust builds write thousands of files there; watching them would slow the dev server down.
     watch: { ignored: ['**/src-tauri/**'] },

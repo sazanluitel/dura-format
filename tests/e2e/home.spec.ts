@@ -28,6 +28,8 @@ test('Home is shown when nothing is open, with the tools and an empty recent lis
     'Rearrange',
     'PDF to Word',
     'PDF to Excel',
+    'Compress images',
+    'Resize or convert images',
   ]);
 });
 
