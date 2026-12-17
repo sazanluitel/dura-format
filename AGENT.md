@@ -38,6 +38,7 @@ The user is an engineer, works on Windows, and is in Nepal. Text input must supp
 8. **Small commits** with clear messages, one logical change each.
 9. When you finish a phase, update section 9 (Status) of this file.
 10. Explain things to the user in plain language. They are an engineer but want short, direct answers.
+11. **Build the Windows installer only when the user asks for it** (user's rule, 2026-12-17). Not after each change, and not as a final step of a task. See section 7.1 for how.
 
 ---
 
@@ -272,6 +273,17 @@ A **Tools** card in the sidebar, above Images. All tools use the same page core 
 
 ---
 
+## 7.1 Building the Windows installer (.exe)
+
+Only when the user asks (rule 11 in section 2).
+
+1. Run the checks first: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e`. Commit before building.
+2. If the user wants a new version number, change it in **both** `package.json` (run `npm version X.Y.Z --no-git-tag-version`, which also updates `package-lock.json`) and `src-tauri/Cargo.toml` (`Cargo.lock` follows on the next cargo run), and the file name in `docs/INSTALL.md`. `tauri.conf.json` reads the version from `package.json`.
+3. Build: `npx tauri build --bundles nsis` (about 5 minutes; runs `npm run build` first). Build **only NSIS**: the MSI lacks the Default apps registration and the image "Open with" entries in `src-tauri/installer/hooks.nsh`. Inno Setup is not used.
+4. Output: `src-tauri/target/release/bundle/nsis/Dura Format_<version>_x64-setup.exe` (about 11 MB). The release profile in `Cargo.toml` is already tuned (LTO, one codegen unit, `opt-level = "s"`, stripped).
+5. Check: `(Get-Item '<setup.exe>').VersionInfo.ProductVersion` shows the new version. Delete older installers in `bundle/nsis/` (and any old `bundle/msi/`) when the user asks to remove old versions.
+6. The installer is not code-signed, so Windows SmartScreen warns ("More info" > "Run anyway"). Installing a newer version over an older one upgrades it in place.
+
 ## 8. Plan
 
 ### Target stack
@@ -397,7 +409,7 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
 - [x] Phase 1: Port (done 2026-12-10). Vite + TypeScript (strict), ESLint, Prettier, Vitest, Playwright. All section 3 features ported; library in IndexedDB; 49 unit tests and the 5 e2e checks from section 7 pass; `npm run build` produces a static site in `dist/`.
 - [x] Phase 2: Viewer for large PDFs (done 2026-12-10, together with Phase 1 at the user's request). Placeholders for every page, canvases only near the viewport, zoom keeps the page at the top in place. 300-page PDF: first page in about 0.6 s on the production build, 60 fps scrolling with GPU. No thumbnail sidebar (user's decision).
 
-**How to run:** `npm install`, then `npm run dev` (http://localhost:5173). Desktop: `npm run desktop` (dev window, needs Rust), `npm run desktop:build` (installers in `src-tauri/target/release/bundle/`). Tests: `npm test` (unit), `npx playwright install chromium` once, then `npm run test:e2e`. Other scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run fixtures`.
+**How to run:** `npm install`, then `npm run dev` (http://localhost:5173). Desktop: `npm run desktop` (dev window, needs Rust), Windows installer: see section 7.1 (`npx tauri build --bundles nsis`, only when the user asks). Tests: `npm test` (unit), `npx playwright install chromium` once, then `npm run test:e2e`. Other scripts: `npm run build`, `npm run preview`, `npm run lint`, `npm run typecheck`, `npm run fixtures`.
 - [x] Phase 3: Web features (done 2026-12-10). Ctrl+scroll zoom with a typeable zoom box in a bottom bar; Multi page view with previews, selection, drag to rearrange, rotate/delete selected; Save selected pages; Tools card with Merge, Images to PDF, Split, Rearrange, PDF to Word and PDF to Excel; Save as PDF/JPG/PNG. Pages can come from several files (`src/document/sources.ts`). 100 unit tests and 40 e2e tests pass.
 - [x] Phase 4: PWA + Tauri desktop (CI not yet run on GitHub)
   - [x] PWA part (2026-12-10). App name **Dura Format** (user's decision). `public/manifest.webmanifest` (standalone, icons from `scripts/make-icons.mjs`, PDF file handler, `launch_handler: focus-existing`). Own service worker, no plugin (user's decision): `scripts/pwa/sw-template.js`, filled in after each build by `scripts/pwa/plugin.mjs` with every built file (about 6.7 MB) and a content hash as cache version; production builds only. A new version waits until the user presses **Restart** in the update notice (asked first if there are unsaved changes). "Open with" uses the launch queue; if the open PDF has unsaved changes the app asks before replacing it (`src/document/unsaved.ts`, `src/ui/confirm.ts`). Security headers in `scripts/pwa/headers.mjs`, applied by `vite preview` so the `pwa` e2e project runs under the real CSP. Deploy guide: `docs/DEPLOY.md` (nginx + Cloudflare Tunnel).
