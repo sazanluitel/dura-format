@@ -17,7 +17,7 @@ import { savePagesAsImages, type ImageFormat } from '../convert/pagesToImages';
 import { buildPdf, signedFileName } from '../export/exportPdf';
 import { platform } from '../platform';
 import { markSaved } from '../document/unsaved';
-import { homeShown, isAnnotateOpen, setAnnotateOpen, syncAnnotate, syncHome } from './shell';
+import { homeShown, imageShown, isAnnotateOpen, setAnnotateOpen, syncAnnotate, syncHome } from './shell';
 
 const UNIT_KEY = 'ss-unit';
 
@@ -54,10 +54,12 @@ export function ui(): void {
   byId('docName').title = docName;
   document.title = hasDocument() ? `${S.name} - Dura Format` : 'Dura Format';
   syncHome(hasDocument(), S.name);
-  byId<HTMLButtonElement>('rPages').disabled = !hasDocument();
+  const image = imageShown(hasDocument());
+  if (image) document.title = `${byId('ivName').textContent ?? ''} - Dura Format`;
+  byId<HTMLButtonElement>('rPages').disabled = !hasDocument() || image;
   syncAnnotate(
     isAnnotateOpen() || S.tool !== 'select' || !!txt,
-    hasDocument() && viewMode() !== 'grid' && !homeShown(hasDocument()),
+    hasDocument() && viewMode() !== 'grid' && !homeShown(hasDocument()) && !image,
   );
   byId('u-mm').className = S.unit === 'mm' ? 'on' : '';
   byId('u-cm').className = S.unit === 'cm' ? 'on' : '';
@@ -281,7 +283,6 @@ export function initToolbar(): void {
     else S.bold = !S.bold;
     ui();
   };
-  byId('bOpenEmpty').onclick = () => void openFromPicker();
   byId('bUndo').onclick = undo;
   byId('rAnnot').onclick = () => {
     const on = !(isAnnotateOpen() || S.tool !== 'select');

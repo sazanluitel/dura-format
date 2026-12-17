@@ -607,6 +607,8 @@ aside {
 
 main {
   grid-column: 3;
+  /* Shares its cell with the image viewer, which covers it. */
+  grid-row: 1;
   overflow: auto;
   position: relative;
   /* Column layout keeps the bottom bar at the bottom even when the document is shorter than the window. */
@@ -2193,7 +2195,8 @@ main:not(.grid) .go {
     width: min(296px, calc(100vw - 72px));
     box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
   }
-  main {
+  main,
+  .iv {
     grid-column: 2;
   }
 }
@@ -2209,4 +2212,223 @@ main:not(.grid) .go {
 }
 #pwDlg .fname {
   margin-top: 12px;
+}
+/* Image viewer: covers the PDF area; the PDF stays open underneath */
+.iv {
+  grid-column: 3;
+  grid-row: 1;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+.ivbar {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 8px 14px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.ivbar .docname {
+  max-width: 420px;
+}
+.ivbar .sp {
+  flex: 1;
+}
+.ivpos {
+  font-size: 12.5px;
+  color: var(--mute);
+  font-variant-numeric: tabular-nums;
+}
+.ivbody {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+.ivstage {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  outline: none;
+}
+.ivstage.pan {
+  cursor: grab;
+}
+.ivstage.panning {
+  cursor: grabbing;
+}
+#ivImg,
+.ivcheck {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+#ivImg {
+  max-width: none;
+  transform-origin: center;
+  pointer-events: none;
+}
+#ivImg.pixels {
+  image-rendering: pixelated;
+}
+/* Behind transparent parts; sized to the image on screen so the squares do not zoom with it. */
+.ivcheck {
+  background: repeating-conic-gradient(#e8e9ec 0 25%, #fff 0 50%) 0 0/16px 16px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+.ivmsg {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+  color: var(--mute);
+}
+.ivnav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.32);
+  color: #fff;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.ivnav.prev {
+  left: 12px;
+}
+.ivnav.next {
+  right: 12px;
+}
+.ivstage:hover .ivnav:not(:disabled),
+.ivnav:focus-visible {
+  opacity: 1;
+}
+.ivnav:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.5);
+}
+.ivnav:disabled {
+  visibility: hidden;
+}
+.ivnav svg {
+  width: 24px;
+  height: 24px;
+}
+.ivinfo {
+  width: 300px;
+  flex: none;
+  overflow-y: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+}
+.ivmeta {
+  margin: 0;
+  padding: 14px 18px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  font-size: 13px;
+}
+.ivmeta dt {
+  color: var(--mute);
+}
+.ivmeta dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.ivgps {
+  padding: 4px 18px 18px;
+  border-top: 1px solid var(--line);
+}
+.ivgps h3 {
+  margin: 12px 0 2px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ivgps .hint {
+  margin: 0 0 10px;
+  font-size: 12.5px;
+  color: var(--mute);
+}
+.ivgpsv {
+  margin: 10px 0 0;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+.ivstrip {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  padding: 8px 14px;
+  overflow-x: auto;
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.ivthumb {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: var(--soft);
+  overflow: hidden;
+  color: var(--faint);
+}
+.ivthumb canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ivthumb.on {
+  border-color: var(--acc);
+}
+.ivthumb:hover:not(.on) {
+  border-color: var(--line2);
+}
+#ivFacts {
+  font-variant-numeric: tabular-nums;
+}
+.ivzoom {
+  min-width: 52px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink2);
+}
+#ivActual {
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12.5px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink2);
+}
+/* Slideshow: the image alone on black */
+.iv.show {
+  background: #000;
+}
+.iv.show .ivbar,
+.iv.show .ivstrip,
+.iv.show .sbar,
+.iv.show .ivinfo,
+.iv.show .ivnav {
+  display: none !important;
+}
+.iv.show.idle .ivstage {
+  cursor: none;
+}
+.iv.show .ivcheck {
+  box-shadow: none;
 }

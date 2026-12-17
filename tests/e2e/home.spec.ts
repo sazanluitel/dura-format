@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 test('Home is shown when nothing is open, with the tools and an empty recent list', async ({ page }) => {
   await expect(page.locator('#home')).toBeVisible();
   await expect(page.locator('.bar')).toBeHidden();
-  await expect(page.locator('.sbar')).toBeHidden();
+  await expect(page.locator('#main .sbar')).toBeHidden();
   await expect(page.locator('#rHome')).toHaveClass(/on/);
   await expect(page.locator('#recentNone')).toBeVisible();
   await expect(page.locator('#recentClear')).toBeHidden();

@@ -219,6 +219,22 @@ export async function makeFixtures() {
     join(here, 'blue-margin.png'),
     png(200, 100, (x, y) => (x >= 20 && x < 180 && y >= 20 && y < 80 ? [20, 40, 220, 255] : [0, 0, 0, 0])),
   );
+  // Larger than the test window, so it is shown fitted; a diagonal gradient shows any flip or turn.
+  writeFileSync(
+    join(here, 'photo.png'),
+    png(1600, 1000, (x, y) => [Math.round((x / 1600) * 255), Math.round((y / 1000) * 255), 120, 255]),
+  );
+  // Must be shown as a picture without running its script.
+  writeFileSync(
+    join(here, 'script.svg'),
+    [
+      '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" onload="window.svgRan = 1">',
+      '<script>window.svgRan = 2;</script>',
+      '<rect width="200" height="100" fill="#2a7"/>',
+      '</svg>',
+      '',
+    ].join('\n'),
+  );
   // Distinct page sizes let tests identify pages in the saved file.
   writeFileSync(
     join(here, 'three-pages.pdf'),

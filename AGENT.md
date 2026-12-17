@@ -44,7 +44,7 @@ The user is an engineer, works on Windows, and is in Nepal. Text input must supp
 ## 3. Current features (reference: `pdf-sign-stamp.html`)
 
 ### 3.1 Opening and layout
-- (Phase 3, user's decision) There is no Open button in the toolbar. A PDF is opened from the empty screen or by dropping it on the window; dropping a PDF while one is open replaces it.
+- (Phase 3, user's decision) There is no Open button in the toolbar. A PDF is opened from the empty screen or by dropping it on the window; dropping a PDF while one is open replaces it (since Phase 8 it asks first if there are unsaved changes, like Open with and Home's Choose file).
 - Open a PDF with the button in the empty canvas, by dropping a PDF anywhere on the window, or with the folder icon at the far left of the toolbar (to open another PDF later).
 - All pages render one below another. Each page is labelled **"Page N of M"**.
 - Zoom from 50% to 300% (default 130%).
@@ -149,6 +149,17 @@ A **Tools** card in the sidebar, above Images. All tools use the same page core 
 - **Split PDF** and **Rearrange** are turned off while the open document has only one page.
 - **Text check**: after a PDF opens (or pages are added), every page is checked in the background for real text (`src/document/textCheck.ts`; about 0.6 s for 300 pages). The bottom bar then shows **Text PDF**, **Scanned PDF** or **Partly scanned** (tooltip: how many pages have text). If the check takes longer than 300 ms, the label and the Word/Excel buttons show a pulsing placeholder until it ends. **PDF to Word / PDF to Excel are disabled** when none of the pages they would convert (all pages, or the selection in Multi page view) has text; the tooltip says why. Hidden OCR text in a scan counts as text.
 - With no PDF open, a tool asks for one first.
+
+### 3.15 Image viewer (added in Phase 8)
+`src/imageview/`. Opens JPG, PNG (also APNG), GIF, WebP, BMP, AVIF, ICO and SVG; animations play. TIFF and HEIC are recognised but browsers cannot draw them, so the viewer says "TIFF images cannot be shown yet" instead of failing. The type always comes from the file's first bytes (`format.ts`), never from its name; an SVG is drawn as a picture (`<img>`), so its scripts never run.
+- **Opening:** Home's **Choose file** takes PDFs and images (`openFiles.ts`). Dropped images open in the viewer while Home or the viewer is shown, and go to the Sign library while a PDF is shown (as before). Windows "Open with" and the installed web app's file handling take images too. PDFs and images picked together: the PDFs open and a message says to open the images on their own.
+- **Over the PDF:** the viewer covers the PDF area; the PDF stays open underneath and keeps its place. Close (x or Esc) goes back to it, or to Home. Opening a PDF closes the images; a tool from the Tools panel closes them first. Pages and Annotate are disabled while it is shown, and the PDF's keyboard shortcuts are blocked (the viewer's key handler runs first and stops them).
+- **Several images:** the images picked together, or on the desktop the other images of the opened image's folder (naturally sorted: img2 before img10). Arrows / Page keys / Space move (no wrap), Home/End; arrows at the sides of the image; a **filmstrip** of square previews (drawn only when scrolled into view, two at a time). Only the shown image and its neighbours are kept in memory.
+- **Zoom and view:** fitted to the window by default, small images not enlarged; mouse wheel (and pinch) zoom around the pointer; drag to pan when larger than the window; double-click toggles fit / 100%; keys + - 0 (fit) 1 (100%). Rotate (R, Shift+R) and flip (H, V) are view only and reset for the next image. Checkerboard behind transparency; pixels shown sharp from 300%.
+- **Info** (I, remembered as `df-iv-info`): name, type, size, dimensions, folder (desktop), and EXIF camera, lens, date taken, exposure, aperture, ISO, focal length, software (`exif.ts`, own parser with bounds checks; JPEG, PNG, WebP). **GPS is never shown until "Show location" is clicked**, again for every image.
+- **Slideshow** (F5 or the button): full screen, 5 s per image, loops; Space pauses, arrows move, click next, right-click previous, Esc ends.
+- **Recent:** the image that was opened (not the ones browsed to) is added to Recent with a preview and its size in pixels; reopening it on the desktop brings its folder again.
+- Desktop folder access: Rust commands `folder_images` and `read_folder_image` (`src-tauri/src/folder.rs`) list and read image files next to a file the page may already read; names must be bare file names with an image extension, files over 200 MB are refused, and nothing is added to the persisted file scope.
 
 ---
 
@@ -370,7 +381,9 @@ Save keeps the user's decision: **always a new file, never overwrite the origina
   - **Presentation** (F5 or the bottom-bar button, `present.ts`): full screen, one page at a time, arrows / Page keys / Space / click / wheel, Home/End, Esc to leave.
   - Password-protected PDFs: a dialog asks for the password (again, with "Wrong password", if it was wrong); Cancel leaves the current document as it was. The password is handed to pdf.js only and never stored. pdf-lib cannot decrypt, so **saving such a file as a PDF is refused** with a message pointing to JPG/PNG (`refuseLocked` in `exportPdf.ts`), and its first page is not stored as a Recent thumbnail. Removing the password belongs to Phase 10 (Unlock).
   - Known gap, older than this phase: a PDF with only an owner password (opens without asking) is still loaded by pdf-lib with `ignoreEncryption`, so saving it may produce unreadable pages. To be handled with Phase 10 (Unlock).
-- [ ] Phase 8: Image viewer
+- [x] Phase 8: Image viewer (done 2026-12-17). See section 3.15. 27 new unit tests (format, EXIF, view maths, which view is shown), 9 e2e tests (`imageview.spec.ts`), 3 Rust tests. Decisions: the viewer is a layer over the PDF instead of replacing it, so nothing is lost and no "unsaved changes" question is needed; arrows stop at the ends, the slideshow loops.
+  - Windows: images are offered under "Open with" and in Default apps (`hooks.nsh`, ProgId `DuraFormat.Image`), but **not** put in Tauri's `fileAssociations`, which would make Dura Format the handler for image types that have no choice yet. No "Set as default" prompt for images: one prompt (PDFs) is enough; ask the user if they want one. macOS and Linux do not register images yet.
+  - Not verified: Open with for images on an installed desktop build, and the web app's image file handler (needs an installed PWA).
 - [ ] Phase 9: Image tools
 - [ ] Phase 10: PDF tools
 

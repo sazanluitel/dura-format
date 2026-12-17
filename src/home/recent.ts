@@ -6,7 +6,11 @@ export interface RecentEntry extends FileOrigin {
   size: number;
   openedAt: number;
   pages?: number;
-  /** A small JPEG of the first page. */
+  /** Images only: the picture's size in pixels. */
+  width?: number;
+  height?: number;
+  kind?: 'pdf' | 'image';
+  /** A small JPEG of the first page, or of the image. */
   thumb?: Blob;
 }
 
@@ -34,6 +38,8 @@ export function upsertRecent(
     thumb: entry.thumb ?? old?.thumb,
     handle: entry.handle ?? old?.handle,
     pages: entry.pages ?? old?.pages,
+    width: entry.width ?? old?.width,
+    height: entry.height ?? old?.height,
   };
   return [merged, ...list.filter((e) => e.id !== entry.id)].slice(0, Math.max(0, max));
 }
@@ -66,6 +72,19 @@ export function formatWhen(ts: number, now: number): string {
 }
 
 /** The folder shown under a recent file's name on the desktop. */
+/** The small grey line under a recent file's name. */
+export function describeEntry(entry: RecentEntry, now: number): string {
+  const extent =
+    entry.kind === 'image'
+      ? entry.width && entry.height
+        ? `${entry.width} × ${entry.height}`
+        : ''
+      : entry.pages
+        ? `${entry.pages} page${entry.pages === 1 ? '' : 's'}`
+        : '';
+  return [formatWhen(entry.openedAt, now), formatSize(entry.size), extent].filter(Boolean).join(' · ');
+}
+
 export function folderOf(path: string | undefined): string {
   if (!path) return '';
   const i = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));

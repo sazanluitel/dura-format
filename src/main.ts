@@ -8,14 +8,15 @@ import { initKeyboard } from './items/keyboard';
 import { initDragDrop } from './ui/dragdrop';
 import { initLibrary, initLibraryUi, renderLib } from './library/library';
 import { drawItems } from './items/items';
-import { fitPageTools, initViewer, openDocuments } from './viewer/viewer';
+import { fitPageTools, initViewer } from './viewer/viewer';
 import { initUnsavedTracking } from './document/unsaved';
-import { confirmReplace } from './document/replace';
 import { initHome } from './home/home';
 import { initNavigation } from './viewer/navigation';
 import { initFind } from './viewer/find';
 import { initSidePanel } from './viewer/sidePanel';
 import { initPresent } from './viewer/present';
+import { initImageViewer } from './imageview/viewer';
+import { openAny, pickedFrom } from './document/openFiles';
 import { registerServiceWorker } from './pwa/register';
 import { initStatusBar, updatePageInfo } from './ui/statusbar';
 import { initViews } from './organize/view';
@@ -48,6 +49,7 @@ initNavigation();
 initFind();
 initSidePanel();
 initPresent();
+initImageViewer();
 renderLib();
 void initLibrary();
 // Text boxes are measured on screen, so measure again once web fonts have loaded.
@@ -57,12 +59,7 @@ void document.fonts.ready.then(() => {
 ui();
 initUnsavedTracking();
 
-/** A PDF opened from outside replaces the open one, so ask first if that would lose changes. */
-async function openFromSystem(files: Parameters<typeof openDocuments>[0]): Promise<void> {
-  const name = files.length === 1 ? files[0]!.name : `${files.length} PDFs`;
-  if (await confirmReplace(name)) await openDocuments(files);
-}
-// Registered last, so a PDF handed over at launch opens into a fully set-up app.
-platform.onExternalOpen((files) => void openFromSystem(files));
+// Registered last, so a file handed over at launch opens into a fully set-up app.
+platform.onExternalOpen((files) => void openAny(files.map(pickedFrom)));
 registerServiceWorker();
 if (isTauri()) void import('./platform/defaultApp').then((m) => m.offerDefaultPdfApp());

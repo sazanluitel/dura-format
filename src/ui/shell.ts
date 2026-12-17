@@ -11,6 +11,8 @@ let annotate = false;
 let homeWanted = false;
 // While the first document loads, its page placeholders are shown instead of Home.
 let opening = false;
+// The image viewer's current file name while it is open; it covers the PDF without closing it.
+let imageName: string | null = null;
 let docScroll: { top: number; left: number } | null = null;
 let onLayoutChange: () => void = () => {};
 
@@ -61,7 +63,34 @@ export function togglePanel(id: PanelId): void {
   syncPanels();
 }
 
-export const homeShown = (hasDocument: boolean): boolean => !opening && (homeWanted || !hasDocument);
+export type MainView = 'home' | 'image' | 'pdf';
+
+/**
+ * What fills the window. While a PDF opens its placeholders show; Home when asked for or when nothing is
+ * open; otherwise an open image viewer covers the PDF, which stays open underneath.
+ */
+export function mainView(s: {
+  hasDocument: boolean;
+  image: boolean;
+  opening: boolean;
+  homeWanted: boolean;
+}): MainView {
+  if (s.opening) return 'pdf';
+  if (s.homeWanted || (!s.hasDocument && !s.image)) return 'home';
+  return s.image ? 'image' : 'pdf';
+}
+
+const currentView = (hasDocument: boolean): MainView =>
+  mainView({ hasDocument, image: imageName !== null, opening, homeWanted });
+
+export const homeShown = (hasDocument: boolean): boolean => currentView(hasDocument) === 'home';
+export const imageShown = (hasDocument: boolean): boolean => currentView(hasDocument) === 'image';
+export const imageViewOpen = (): boolean => imageName !== null;
+
+/** The image viewer reports the shown file's name, or null when it closes. */
+export function setImageView(name: string | null): void {
+  imageName = name;
+}
 
 export function setHomeWanted(on: boolean): void {
   homeWanted = on;
@@ -88,9 +117,13 @@ export function syncHome(hasDocument: boolean, docName: string): void {
   if (show !== was) onLayoutChange();
   if (!hasDocument) docScroll = null;
   byId('home').hidden = !show;
+  const image = imageShown(hasDocument);
+  byId('iv').hidden = !image;
+  // The PDF stays laid out under the image viewer (keeping its place) but must not take focus or clicks.
+  main.inert = image;
   const back = byId('homeBack');
-  back.hidden = !(show && hasDocument);
-  byId('homeBackName').textContent = docName;
+  back.hidden = !(show && (hasDocument || imageName !== null));
+  byId('homeBackName').textContent = imageName ?? docName;
   const b = byId<HTMLButtonElement>('rHome');
   b.classList.toggle('on', show);
   b.setAttribute('aria-pressed', String(show));

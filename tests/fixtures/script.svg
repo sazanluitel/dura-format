@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" onload="window.svgRan = 1">
+<script>window.svgRan = 2;</script>
+<rect width="200" height="100" fill="#2a7"/>
+</svg>

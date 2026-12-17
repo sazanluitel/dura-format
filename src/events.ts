@@ -1,4 +1,4 @@
-import type { OpenedFile } from './platform';
+import type { FileOrigin, OpenedFile } from './platform';
 
 /**
  * 'open' means a different document replaced the old one (page keys now name other pages); 'edit' covers
@@ -41,6 +41,32 @@ export function documentOpened(files: readonly OpenedFile[]): void {
       fn(files);
     } catch (err) {
       console.error('A document opened listener failed', err);
+    }
+  }
+}
+
+/** An image the user opened (not one browsed to in the viewer), for the recent list. */
+export interface ImageOpened {
+  file: { name: string; size?: number; origin?: FileOrigin };
+  width: number;
+  height: number;
+  thumb?: Blob;
+}
+
+type ImageListener = (img: ImageOpened) => void;
+const imageListeners = new Set<ImageListener>();
+
+export function onImageOpened(fn: ImageListener): () => void {
+  imageListeners.add(fn);
+  return () => imageListeners.delete(fn);
+}
+
+export function imageOpened(img: ImageOpened): void {
+  for (const fn of imageListeners) {
+    try {
+      fn(img);
+    } catch (err) {
+      console.error('An image opened listener failed', err);
     }
   }
 }

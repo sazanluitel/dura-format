@@ -374,7 +374,7 @@
           <header class="hhead">
             <div>
               <h1>Dura Format</h1>
-              <p>View, sign and convert PDFs. Files stay on this computer.</p>
+              <p>View PDFs and images, sign and convert PDFs. Files stay on this computer.</p>
             </div>
             <button id="homeBack" title="Back to the open document" hidden>
               <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg><span id="homeBackName"></span>
@@ -387,8 +387,8 @@
                 <path d="M14 3v5h5M12 11v6M9 14l3-3 3 3" /></svg
             ></span>
             <div>
-              <h2>Open a PDF</h2>
-              <p>Drop a PDF anywhere on this window, or choose one from your computer.</p>
+              <h2>Open a PDF or image</h2>
+              <p>Drop a file anywhere on this window, or choose one from your computer.</p>
             </div>
             <button class="primary" id="bOpenEmpty">Choose file</button>
           </div>
@@ -398,7 +398,7 @@
               <button class="link" id="recentClear" hidden>Clear list</button>
             </div>
             <ul class="rlist" id="recentList"></ul>
-            <p class="rnone" id="recentNone">PDFs you open appear here.</p>
+            <p class="rnone" id="recentNone">PDFs and images you open appear here.</p>
           </section>
           <section class="hsec" aria-labelledby="homeToolsTitle">
             <div class="hsh"><h2 id="homeToolsTitle">Tools</h2></div>
@@ -484,6 +484,97 @@
         </span>
       </footer>
     </main>
+    <section id="iv" class="iv" aria-label="Image viewer" hidden>
+      <div class="ivbar">
+        <span class="docname" id="ivName"></span>
+        <span class="ivpos" id="ivPos" aria-live="polite"></span>
+        <span class="sp"></span>
+        <span class="grp">
+          <button class="ib" id="ivRotL" title="Rotate left (Shift+R)" aria-label="Rotate left">
+            <svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v5h5" /></svg>
+          </button>
+          <button class="ib" id="ivRotR" title="Rotate right (R)" aria-label="Rotate right">
+            <svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5" /></svg>
+          </button>
+          <button class="ib" id="ivFlipH" title="Flip left to right (H)" aria-label="Flip left to right">
+            <svg viewBox="0 0 24 24"><path d="M12 3v18M9 7L4 17h5zM15 7l5 10h-5z" /></svg>
+          </button>
+          <button class="ib" id="ivFlipV" title="Flip upside down (V)" aria-label="Flip upside down">
+            <svg viewBox="0 0 24 24"><path d="M3 12h18M7 9L17 4v5zM7 15l10 5v-5z" /></svg>
+          </button>
+        </span>
+        <span class="vsep"></span>
+        <button class="ib" id="ivShowB" title="Slideshow (F5)" aria-label="Slideshow">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="14" rx="2" />
+            <path d="M10 8.5v5l4.5-2.5z" />
+          </svg>
+        </button>
+        <button
+          class="ib"
+          id="ivInfoB"
+          title="Info (I)"
+          aria-label="Info"
+          aria-controls="ivInfo"
+          aria-pressed="false"
+        >
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 11v6M12 7.5v.5" />
+          </svg>
+        </button>
+        <span class="vsep"></span>
+        <button class="ib" id="ivClose" title="Close (Esc)" aria-label="Close the image viewer">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+      </div>
+      <div class="ivbody">
+        <div class="ivstage" id="ivStage">
+          <div class="ivcheck" id="ivCheck"></div>
+          <img id="ivImg" alt="" draggable="false" />
+          <p class="ivmsg" id="ivMsg" role="status" hidden></p>
+          <button class="ivnav prev" id="ivPrev" title="Previous (Left arrow)" aria-label="Previous image">
+            <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          <button class="ivnav next" id="ivNext" title="Next (Right arrow)" aria-label="Next image">
+            <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+        </div>
+        <aside class="ivinfo" id="ivInfo" aria-label="Image info" hidden>
+          <header class="ph">
+            <h2>Info</h2>
+            <button class="ib sm" id="ivInfoClose" title="Close info" aria-label="Close info">
+              <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+            </button>
+          </header>
+          <dl class="ivmeta" id="ivMeta"></dl>
+          <div class="ivgps" id="ivGps" hidden>
+            <h3>Location</h3>
+            <p class="hint">This photo records where it was taken.</p>
+            <button id="ivGpsShow">Show location</button>
+            <p class="ivgpsv" id="ivGpsVal" hidden></p>
+          </div>
+        </aside>
+      </div>
+      <div class="ivstrip" id="ivStrip" role="listbox" aria-label="Images" hidden></div>
+      <footer class="sbar">
+        <span id="ivFacts"></span>
+        <span class="sp"></span>
+        <span class="grp">
+          <button class="ib sm" id="ivOut" title="Zoom out (-)" aria-label="Zoom out">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14" /></svg>
+          </button>
+          <span class="ivzoom" id="ivZoom" aria-live="polite"></span>
+          <button class="ib sm" id="ivIn" title="Zoom in (+)" aria-label="Zoom in">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" /></svg>
+          </button>
+          <button class="ib sm" id="ivFit" title="Fit to window (0)" aria-label="Fit to window">
+            <svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" /></svg>
+          </button>
+          <button id="ivActual" title="Actual size (1)">100%</button>
+        </span>
+      </footer>
+    </section>
     <dialog id="splitDlg" class="dlg" aria-labelledby="splitTitle">
       <form id="splitForm">
         <h2 id="splitTitle">Split PDF</h2>
@@ -577,7 +668,7 @@
       <div class="pstage" id="presentStage"></div>
       <div class="pinfo" id="presentInfo" aria-live="polite"></div>
     </div>
-    <div id="drop">Drop a PDF to open, or images to add</div>
+    <div id="drop">Drop a PDF to open, or images to add to Sign</div>
     <div id="toast"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,17 +1,15 @@
 import { byId, ICONS, toast } from '../ui/dom';
 import { platform, type OpenedFile } from '../platform';
-import { onDocumentOpened } from '../events';
+import { onDocumentOpened, onImageOpened, type ImageOpened } from '../events';
 import { hasDocument, sourceList } from '../document/sources';
-import { confirmReplace } from '../document/replace';
-import { openDocuments } from '../viewer/viewer';
-import { openFromPicker, ui } from '../ui/toolbar';
-import { setHomeWanted } from '../ui/shell';
+import { ui } from '../ui/toolbar';
+import { imageViewOpen, setHomeWanted } from '../ui/shell';
+import { openAny, openFromHome, pickedFrom } from '../document/openFiles';
 import {
   MAX_RECENT,
   byNewest,
+  describeEntry,
   folderOf,
-  formatSize,
-  formatWhen,
   recentId,
   upsertRecent,
   type RecentEntry,
@@ -27,6 +25,8 @@ let store: RecentStore = memoryRecentStore();
 let recent: RecentEntry[] = [];
 const thumbUrls = new Map<RecentEntry, string>();
 
+const IMAGE_ICON =
+  '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 9"/></svg>';
 const PDF_ICON =
   '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
 
@@ -65,17 +65,38 @@ async function remember(files: readonly OpenedFile[]): Promise<void> {
       // A protected PDF's first page must not sit unencrypted in the browser's storage.
       thumb: src && !src.locked && i < MAX_THUMBS_PER_OPEN ? await renderThumb(src.proxies[0]!) : undefined,
     };
-    const next = upsertRecent(recent, entry);
-    const kept = new Set(next.map((e) => e.id));
-    try {
-      await store.put(next[0]!);
-      for (const gone of recent.filter((e) => !kept.has(e.id))) await store.remove(gone.id);
-    } catch (err) {
-      console.error('Could not update the recent list', err);
-    }
-    recent = next;
+    await save(entry);
   }
   renderRecent();
+}
+
+async function rememberImage(img: ImageOpened): Promise<void> {
+  const entry: RecentEntry = {
+    id: recentId(img.file.name, img.file.size ?? 0, img.file.origin?.path),
+    name: img.file.name,
+    size: img.file.size ?? 0,
+    openedAt: Date.now(),
+    path: img.file.origin?.path,
+    handle: img.file.origin?.handle,
+    kind: 'image',
+    width: img.width,
+    height: img.height,
+    thumb: img.thumb,
+  };
+  await save(entry);
+  renderRecent();
+}
+
+async function save(entry: RecentEntry): Promise<void> {
+  const next = upsertRecent(recent, entry);
+  const kept = new Set(next.map((e) => e.id));
+  try {
+    await store.put(next[0]!);
+    for (const gone of recent.filter((e) => !kept.has(e.id))) await store.remove(gone.id);
+  } catch (err) {
+    console.error('Could not update the recent list', err);
+  }
+  recent = next;
 }
 
 async function forget(entry: RecentEntry): Promise<void> {
@@ -99,10 +120,9 @@ async function clearRecent(): Promise<void> {
 }
 
 async function reopen(entry: RecentEntry): Promise<void> {
-  if (!(await confirmReplace(entry.name))) return;
   if (!entry.path && !entry.handle) {
     toast(`Choose ${entry.name} again: this browser cannot reopen files by itself`);
-    await openFromPicker();
+    await openFromHome();
     return;
   }
   let file: OpenedFile | null;
@@ -117,7 +137,8 @@ async function reopen(entry: RecentEntry): Promise<void> {
     toast(`Dura Format was not allowed to read ${entry.name}`);
     return;
   }
-  await openDocuments([file]);
+  // openAny asks before a PDF replaces unsaved changes; an image opens over the PDF and loses nothing.
+  await openAny([pickedFrom(file)]);
 }
 
 function thumbFor(entry: RecentEntry): HTMLElement {
@@ -133,7 +154,7 @@ function thumbFor(entry: RecentEntry): HTMLElement {
     img.src = url;
     img.alt = '';
     box.appendChild(img);
-  } else box.innerHTML = PDF_ICON;
+  } else box.innerHTML = entry.kind === 'image' ? IMAGE_ICON : PDF_ICON;
   return box;
 }
 
@@ -158,13 +179,7 @@ function renderRecent(): void {
       const name = document.createElement('b');
       name.textContent = entry.name;
       const meta = document.createElement('small');
-      meta.textContent = [
-        formatWhen(entry.openedAt, now),
-        formatSize(entry.size),
-        entry.pages ? `${entry.pages} page${entry.pages === 1 ? '' : 's'}` : '',
-      ]
-        .filter(Boolean)
-        .join(' · ');
+      meta.textContent = describeEntry(entry, now);
       text.append(name, meta);
       const folder = folderOf(entry.path);
       if (folder) {
@@ -228,8 +243,9 @@ export function initHome(): void {
     setHomeWanted(false);
     ui();
   };
+  byId('bOpenEmpty').onclick = () => void openFromHome();
   byId('rHome').onclick = () => {
-    if (!hasDocument()) return;
+    if (!hasDocument() && !imageViewOpen()) return;
     setHomeWanted(!byId('main').classList.contains('home'));
     ui();
   };
@@ -238,6 +254,7 @@ export function initHome(): void {
     ui();
     void remember(files);
   });
+  onImageOpened((img) => void rememberImage(img));
   renderRecent();
   void openRecentStore()
     .then(async (s) => {
