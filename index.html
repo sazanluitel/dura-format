@@ -242,6 +242,13 @@
               ><button id="th-light">Light</button><button id="th-dark">Dark</button></span
             >
           </div>
+          <div class="defaults" id="defaultsRow" hidden>
+            <span>Default apps</span>
+            <p id="defaultsInfo"></p>
+            <button id="defaultsGo" title="Windows asks you to choose default apps in its Settings">
+              Choose in Windows Settings
+            </button>
+          </div>
         </div>
         <div class="foot">
           <svg viewBox="0 0 24 24">
@@ -1083,6 +1090,11 @@
         <span>Open PDFs with Dura Format? Make it your default PDF app.</span>
         <button id="defaultGo" class="primary">Set as default</button>
         <button id="defaultLater">Not now</button>
+      </div>
+      <div id="defaultAskImg" class="notice" role="status" hidden>
+        <span>Open photos with Dura Format? Make it your default image viewer.</span>
+        <button id="defaultGoImg" class="primary">Set as default</button>
+        <button id="defaultLaterImg">Not now</button>
       </div>
     </div>
     <div id="present" role="dialog" aria-label="Presentation" tabindex="-1" hidden>

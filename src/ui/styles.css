@@ -2872,3 +2872,24 @@ main:not(.grid) .go {
   height: 30px;
   padding: 0 12px;
 }
+/* Settings: which file types the desktop app opens */
+.defaults {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 18px;
+  font-size: 13px;
+}
+.defaults span {
+  color: var(--mute);
+}
+.defaults p {
+  margin: 0;
+  color: var(--ink2);
+  line-height: 1.45;
+}
+.defaults button {
+  align-self: flex-start;
+  height: 32px;
+  padding: 0 12px;
+}

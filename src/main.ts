@@ -68,4 +68,4 @@ initUnsavedTracking();
 // Registered last, so a file handed over at launch opens into a fully set-up app.
 platform.onExternalOpen((files) => void openAny(files.map(pickedFrom)));
 registerServiceWorker();
-if (isTauri()) void import('./platform/defaultApp').then((m) => m.offerDefaultPdfApp());
+if (isTauri()) void import('./platform/defaultApp').then((m) => m.offerDefaultApps());

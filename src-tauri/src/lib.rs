@@ -147,6 +147,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             take_opened_files,
             default_app::pdf_default_status,
+            default_app::image_default_status,
             default_app::open_default_apps_settings,
             link::open_link,
             folder::folder_images,

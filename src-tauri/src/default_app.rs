@@ -1,9 +1,15 @@
-//! Whether Dura Format is the default app for PDFs, and opening the Windows settings page to make it so.
+//! Whether Dura Format is the default app for PDFs and images, and opening the Windows settings page to make it so.
 //! Windows does not let an app set itself as the default: only the user can, in Settings > Default apps.
 
 /// The class the installer registers PDFs under (bundle > fileAssociations > name in tauri.conf.json).
 #[cfg(windows)]
 const PROG_ID: &str = "DuraFormat.Document";
+/// The class installer/hooks.nsh registers images under.
+#[cfg(windows)]
+const IMAGE_PROG_ID: &str = "DuraFormat.Image";
+/// The image types a photo viewer is judged by: if both open in Dura Format, it is the image viewer.
+#[cfg(windows)]
+const MAIN_IMAGE_TYPES: [&str; 2] = ["jpg", "png"];
 #[cfg(windows)]
 const APP_NAME: &str = "Dura Format";
 
@@ -33,32 +39,61 @@ fn reg_value(output: &str, value: &str) -> Option<String> {
     })
 }
 
+/// Who opens files ending in `.ext`: "default" (Dura Format), "other" or "unsupported" (not known).
+#[cfg(windows)]
+fn status_for(ext: &str, prog_id: &str) -> &'static str {
+    let explorer =
+        format!(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.{ext}");
+    // Newer Windows 11 builds keep the choice in UserChoiceLatest\ProgId (a sub-key), older ones in
+    // UserChoice; the newer one wins when both exist.
+    for key in [r"UserChoiceLatest\ProgId", "UserChoice"] {
+        if let Some(out) = reg_query(&format!(r"{explorer}\{key}"), "ProgId") {
+            return match reg_value(&out, "ProgId") {
+                // Chosen from the list (our class) or through "Open with" (the exe's own entry).
+                Some(id)
+                    if id.eq_ignore_ascii_case(prog_id)
+                        || id.to_ascii_lowercase().ends_with("dura-format.exe") =>
+                {
+                    "default"
+                }
+                Some(_) => "other",
+                None => "unsupported",
+            };
+        }
+    }
+    // No choice recorded: Windows uses its own default (Edge, Photos), so Dura Format is not it.
+    "other"
+}
+
 /// "default", "other" (another app opens PDFs) or "unsupported" (not Windows, or not known).
 #[tauri::command]
 pub fn pdf_default_status() -> &'static str {
     #[cfg(windows)]
     {
-        const EXPLORER: &str =
-            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf";
-        // Newer Windows 11 builds keep the choice in UserChoiceLatest\ProgId (a sub-key), older ones in
-        // UserChoice; the newer one wins when both exist.
-        for key in [r"UserChoiceLatest\ProgId", "UserChoice"] {
-            if let Some(out) = reg_query(&format!(r"{EXPLORER}\{key}"), "ProgId") {
-                return match reg_value(&out, "ProgId") {
-                    // Chosen from the list (our class) or through "Open with" (the exe's own entry).
-                    Some(id)
-                        if id.eq_ignore_ascii_case(PROG_ID)
-                            || id.to_ascii_lowercase().ends_with("dura-format.exe") =>
-                    {
-                        "default"
-                    }
-                    Some(_) => "other",
-                    None => "unsupported",
-                };
-            }
+        status_for("pdf", PROG_ID)
+    }
+    #[cfg(not(windows))]
+    {
+        "unsupported"
+    }
+}
+
+/// The same for images: "default" only when JPEG and PNG photos both open in Dura Format.
+#[tauri::command]
+pub fn image_default_status() -> &'static str {
+    #[cfg(windows)]
+    {
+        let all: Vec<&str> = MAIN_IMAGE_TYPES
+            .iter()
+            .map(|ext| status_for(ext, IMAGE_PROG_ID))
+            .collect();
+        if all.iter().all(|s| *s == "default") {
+            "default"
+        } else if all.contains(&"other") {
+            "other"
+        } else {
+            "unsupported"
         }
-        // No choice recorded: Windows uses its own default (Edge), so Dura Format is not it.
-        "other"
     }
     #[cfg(not(windows))]
     {
