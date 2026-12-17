@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Dura Format",
   "short_name": "Dura Format",
-  "description": "Sign, stamp and annotate PDFs. Files stay on this computer.",
+  "description": "View PDFs and images; sign, stamp and annotate PDFs. Files stay on this computer.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
@@ -18,6 +18,21 @@
     {
       "action": "./",
       "accept": { "application/pdf": [".pdf"] },
+      "icons": [{ "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }],
+      "launch_type": "single-client"
+    },
+    {
+      "action": "./",
+      "accept": {
+        "image/jpeg": [".jpg", ".jpeg", ".jfif"],
+        "image/png": [".png", ".apng"],
+        "image/gif": [".gif"],
+        "image/webp": [".webp"],
+        "image/avif": [".avif"],
+        "image/bmp": [".bmp"],
+        "image/svg+xml": [".svg"],
+        "image/x-icon": [".ico"]
+      },
       "icons": [{ "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" }],
       "launch_type": "single-client"
     }

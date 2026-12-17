@@ -1,5 +1,6 @@
-import type { FileOrigin, OpenedFile, Platform } from './index';
+import type { FileOrigin, OpenedFile, PickedFile, Platform } from './index';
 import { mimeFor } from '../convert/imageMath';
+import { IMAGE_EXTENSIONS, isImageName, isPdfName } from '../imageview/format';
 import { toast } from '../ui/dom';
 
 const readFile = async (f: File, origin?: FileOrigin): Promise<OpenedFile> => ({
@@ -57,37 +58,74 @@ async function pickPdfs(multiple: boolean): Promise<OpenedFile[]> {
   return Promise.all(handles.map(async (handle) => readFile(await handle.getFile(), { handle })));
 }
 
-/** Resolves the picked files in the order the browser lists them, or an empty list on cancel. */
-function pickFiles(accept: string, multiple: boolean): Promise<OpenedFile[]> {
-  return new Promise((resolve, reject) => {
+const lazy = (f: File, origin?: FileOrigin): PickedFile => ({
+  name: f.name,
+  size: f.size,
+  origin,
+  read: async () => new Uint8Array(await f.arrayBuffer()),
+});
+
+const IMAGE_ACCEPT = IMAGE_EXTENSIONS.map((e) => `.${e}`);
+
+/** PDFs and images in one picker; nothing is read until it is needed. */
+async function pickAny(): Promise<PickedFile[]> {
+  const picker = handlePicker();
+  if (!picker) {
+    const files = await pickInputFiles(`application/pdf,.pdf,image/*,${IMAGE_ACCEPT.join(',')}`, true);
+    return files.map((f) => lazy(f));
+  }
+  let handles: FileSystemFileHandle[];
+  try {
+    handles = await picker({
+      multiple: true,
+      types: [
+        {
+          description: 'PDFs and images',
+          accept: { 'application/pdf': ['.pdf'], 'image/*': IMAGE_ACCEPT },
+        },
+      ],
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') return [];
+    throw err;
+  }
+  return Promise.all(handles.map(async (handle) => lazy(await handle.getFile(), { handle })));
+}
+
+/** The plain file input: the picked File objects, or an empty list on cancel. */
+function pickInputFiles(accept: string, multiple: boolean): Promise<File[]> {
+  return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
     input.multiple = multiple;
     input.hidden = true;
     document.body.appendChild(input);
-    const finish = () => input.remove();
     input.addEventListener(
       'change',
       () => {
         const files = [...(input.files ?? [])];
-        finish();
-        Promise.all(files.map((f) => readFile(f))).then(resolve, (err: unknown) =>
-          reject(err instanceof Error ? err : new Error(String(err))),
-        );
+        input.remove();
+        resolve(files);
       },
       { once: true },
     );
     input.addEventListener(
       'cancel',
       () => {
-        finish();
+        input.remove();
         resolve([]);
       },
       { once: true },
     );
     input.click();
   });
+}
+
+/** Resolves the picked files in the order the browser lists them, or an empty list on cancel. */
+async function pickFiles(accept: string, multiple: boolean): Promise<OpenedFile[]> {
+  const files = await pickInputFiles(accept, multiple);
+  return Promise.all(files.map((f) => readFile(f)));
 }
 
 function download(bytes: Uint8Array, name: string): void {
@@ -151,25 +189,23 @@ interface LaunchQueue {
   setConsumer(consumer: (params: LaunchParams) => void): void;
 }
 
-const isPdfName = (name: string): boolean => /\.pdf$/i.test(name);
-
 /**
- * The installed PWA receives PDFs from "Open with" and double-clicks through the launch queue (Chrome and
- * Edge; other browsers have no file handling, and the app is opened from its own Open button there).
+ * The installed PWA receives PDFs and images from "Open with" and double-clicks through the launch queue
+ * (Chrome and Edge; other browsers have no file handling, and the app is opened from its own Open button).
  */
 function onExternalOpen(cb: (files: OpenedFile[]) => void): void {
   const queue = (window as Window & { launchQueue?: LaunchQueue }).launchQueue;
   if (!queue) return;
   queue.setConsumer((params) => {
     const handles = (params.files ?? []).filter(
-      (h): h is FileSystemFileHandle => h.kind === 'file' && isPdfName(h.name),
+      (h): h is FileSystemFileHandle => h.kind === 'file' && (isPdfName(h.name) || isImageName(h.name)),
     );
     if (!handles.length) return;
     Promise.all(handles.map(async (h) => readFile(await h.getFile(), { handle: h }))).then(
       cb,
       (err: unknown) => {
-        console.error('Could not read the PDF the system opened', err);
-        toast('Could not open this PDF');
+        console.error('Could not read the file the system opened', err);
+        toast('Could not open this file');
       },
     );
   });
@@ -180,6 +216,8 @@ export function createWebPlatform(): Platform {
     openPdf: async () => (await pickPdfs(false))[0] ?? null,
     openPdfs: () => pickPdfs(true),
     openImages: () => pickFiles('image/*', true),
+    openFiles: pickAny,
+    folderImages: async () => null,
     onExternalOpen,
     saveCopy: async (bytes, name) => {
       download(bytes, name);

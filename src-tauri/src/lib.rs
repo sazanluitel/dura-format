@@ -2,19 +2,20 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 mod default_app;
+mod folder;
 mod link;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_fs::FsExt;
 
-/// PDFs the system handed to the app (Open with, double-click) that the page has not taken yet. The page
+/// PDFs and images the system handed to the app (Open with, double-click) that the page has not taken yet. The page
 /// may still be loading when they arrive, so they wait here instead of being sent straight away.
 #[derive(Default)]
 struct Pending(Mutex<Vec<PathBuf>>);
 
-/// The PDF files named on a command line. Options (`-x`, `--x`) and anything that is not an existing
-/// `.pdf` file are ignored, so the program's own path and stray arguments do no harm.
-fn pdf_args<I, S>(args: I, cwd: &Path) -> Vec<PathBuf>
+/// The PDF and image files named on a command line. Options (`-x`, `--x`) and anything that is not an
+/// existing PDF or image file are ignored, so the program's own path and stray arguments do no harm.
+fn file_args<I, S>(args: I, cwd: &Path) -> Vec<PathBuf>
 where
     I: IntoIterator<Item = S>,
     S: AsRef<str>,
@@ -40,7 +41,7 @@ where
             let is_pdf = path
                 .extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
-            (is_pdf && path.is_file()).then_some(path)
+            ((is_pdf || folder::is_image(&path)) && path.is_file()).then_some(path)
         })
         .collect()
 }
@@ -133,7 +134,7 @@ pub fn run() {
     #[cfg(desktop)]
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-            hand_over(app, pdf_args(args, Path::new(&cwd)));
+            hand_over(app, file_args(args, Path::new(&cwd)));
         }));
     }
 
@@ -147,7 +148,9 @@ pub fn run() {
             take_opened_files,
             default_app::pdf_default_status,
             default_app::open_default_apps_settings,
-            link::open_link
+            link::open_link,
+            folder::folder_images,
+            folder::read_folder_image
         ])
         .setup(|app| {
             show_main_window(app.handle());
@@ -155,7 +158,7 @@ pub fn run() {
             #[cfg(any(windows, target_os = "linux"))]
             {
                 let cwd = std::env::current_dir().unwrap_or_default();
-                hand_over(app.handle(), pdf_args(std::env::args(), &cwd));
+                hand_over(app.handle(), file_args(std::env::args(), &cwd));
             }
             let _ = app;
             Ok(())
@@ -178,7 +181,7 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{fit_size, pdf_args};
+    use super::{file_args, fit_size};
 
     #[test]
     fn window_fits_the_screen_and_is_never_full_screen() {
@@ -193,29 +196,32 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn keeps_only_existing_pdf_files() {
+    fn keeps_only_existing_pdf_and_image_files() {
         let dir = std::env::temp_dir().join(format!("dura-args-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let pdf = dir.join("a b.PDF");
         let txt = dir.join("note.txt");
+        let jpg = dir.join("photo.JPG");
         fs::write(&pdf, b"%PDF-1.7").unwrap();
         fs::write(&txt, b"x").unwrap();
+        fs::write(&jpg, b"x").unwrap();
 
         let args = [
             "dura-format.exe".to_string(),
             "--flag".to_string(),
             pdf.to_string_lossy().into_owned(),
             txt.to_string_lossy().into_owned(),
+            jpg.to_string_lossy().into_owned(),
             dir.join("missing.pdf").to_string_lossy().into_owned(),
             String::new(),
         ];
-        assert_eq!(pdf_args(args, &dir), vec![pdf.clone()]);
+        assert_eq!(file_args(args, &dir), vec![pdf.clone(), jpg.clone()]);
 
         // Relative to the folder the second launch was started from.
-        assert_eq!(pdf_args(["a b.PDF"], &dir), vec![pdf.clone()]);
+        assert_eq!(file_args(["a b.PDF"], &dir), vec![pdf.clone()]);
 
         let url = tauri::Url::from_file_path(&pdf).unwrap().to_string();
-        assert_eq!(pdf_args([url], &dir), vec![pdf.clone()]);
+        assert_eq!(file_args([url], &dir), vec![pdf.clone()]);
 
         fs::remove_dir_all(&dir).unwrap();
     }

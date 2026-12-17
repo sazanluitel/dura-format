@@ -11,6 +11,21 @@ export interface OpenedFile {
   origin?: FileOrigin;
 }
 
+/** A picked file that is read only when needed, so picking many photos does not load them all. */
+export interface PickedFile {
+  name: string;
+  size?: number;
+  origin?: FileOrigin;
+  read(): Promise<Uint8Array>;
+}
+
+/** The images in one folder (desktop), read one at a time. */
+export interface FolderImages {
+  /** File names, naturally sorted ("img2" before "img10"). */
+  names: string[];
+  read(name: string): Promise<OpenedFile>;
+}
+
 export interface FileSink {
   /** Saves one file and resolves the name used, which differs if that name was already taken. */
   write(bytes: Uint8Array, name: string): Promise<string>;
@@ -24,7 +39,12 @@ export interface Platform {
   openPdfs(): Promise<OpenedFile[]>;
   /** Shows a file picker for images (any format the system can show). Resolves [] on cancel. */
   openImages(): Promise<OpenedFile[]>;
-  /** PDFs opened by the operating system ("Open with", double-click); several at once open as one document. */
+  /** Shows a file picker for PDFs and images together (Home's Choose file). Resolves [] on cancel. */
+  openFiles(): Promise<PickedFile[]>;
+  /**
+   * PDFs and images opened by the operating system ("Open with", double-click); several PDFs at once open
+   * as one document.
+   */
   onExternalOpen(cb: (files: OpenedFile[]) => void): void;
   /**
    * Saves one new file; the original PDF is never overwritten. The type follows the name's extension.
@@ -41,6 +61,8 @@ export interface Platform {
    * or the user refused access); rejects when the file is gone or unreadable.
    */
   reopen(origin: FileOrigin): Promise<OpenedFile | null>;
+  /** The images in the folder of the opened image at `path`. Null where folders cannot be read (the web). */
+  folderImages(path: string): Promise<FolderImages | null>;
   /** Opens a web or mail link from a PDF in the default browser or mail app. */
   openLink(url: string): Promise<void>;
   /** Opens the system print dialog for a PDF. */

@@ -2,16 +2,19 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open, save, type DialogFilter } from '@tauri-apps/plugin-dialog';
 import { exists, readFile, writeFile } from '@tauri-apps/plugin-fs';
-import type { FileSink, OpenedFile, Platform } from './index';
+import type { FileSink, FolderImages, OpenedFile, PickedFile, Platform } from './index';
+import { IMAGE_EXTENSIONS } from '../imageview/format';
 import { printPdf, readHandle } from './web';
 import { toast } from '../ui/dom';
 import { basename, dirname, freeName, join, samePath, withExtension } from './paths';
 
 const PDF_FILTER: DialogFilter = { name: 'PDF', extensions: ['pdf'] };
+// For the library and Images to PDF, which take the formats the canvas can re-encode.
 const IMAGE_FILTER: DialogFilter = {
   name: 'Images',
   extensions: ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'avif', 'tif', 'tiff'],
 };
+const ANY_FILTER: DialogFilter = { name: 'PDFs and images', extensions: ['pdf', ...IMAGE_EXTENSIONS] };
 const SAVE_FILTERS: Record<string, DialogFilter> = {
   pdf: PDF_FILTER,
   jpg: { name: 'JPEG image', extensions: ['jpg', 'jpeg'] },
@@ -47,6 +50,28 @@ const asList = (picked: string | string[] | null): string[] =>
 async function pick(filter: DialogFilter, multiple: boolean): Promise<OpenedFile[]> {
   const picked = await open({ multiple, filters: [filter], defaultPath: lastFolder || undefined });
   return readPaths(asList(picked));
+}
+
+/** Picks PDFs and images; each is read only when it is needed. */
+async function pickAny(): Promise<PickedFile[]> {
+  const picked = await open({ multiple: true, filters: [ANY_FILTER], defaultPath: lastFolder || undefined });
+  return asList(picked).map((path) => {
+    remember(path);
+    return { name: basename(path), origin: { path }, read: () => readFile(path) };
+  });
+}
+
+/** Lists and reads through Rust, which only serves image files next to a file the user opened. */
+async function folderImages(path: string): Promise<FolderImages | null> {
+  const names = await invoke<string[]>('folder_images', { path });
+  const folder = dirname(path);
+  return {
+    names,
+    read: async (name) => {
+      const data = await invoke<ArrayBuffer>('read_folder_image', { path, name });
+      return { name, bytes: new Uint8Array(data), origin: { path: join(folder, name) } };
+    },
+  };
 }
 
 function refuseOriginal(path: string): void {
@@ -101,8 +126,8 @@ function onExternalOpen(cb: (files: OpenedFile[]) => void): void {
         const paths = await invoke<string[]>('take_opened_files');
         if (paths.length) cb(await readPaths(paths));
       } catch (err) {
-        console.error('Could not open the PDF the system handed over', err);
-        toast('Could not open this PDF');
+        console.error('Could not open the file the system handed over', err);
+        toast('Could not open this file');
       }
     });
   };
@@ -118,6 +143,8 @@ export function createTauriPlatform(): Platform {
     openPdf: async () => (await pick(PDF_FILTER, false))[0] ?? null,
     openPdfs: () => pick(PDF_FILTER, true),
     openImages: () => pick(IMAGE_FILTER, true),
+    openFiles: pickAny,
+    folderImages,
     onExternalOpen,
     saveCopy,
     saveMany,
