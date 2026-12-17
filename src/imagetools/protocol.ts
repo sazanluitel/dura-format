@@ -1,4 +1,5 @@
 import type { OutFormat, ToolSettings } from './options';
+import type { CropRect } from './crop';
 
 export interface EncodeRequest {
   id: number;
@@ -12,6 +13,8 @@ export interface EncodeRequest {
   turns: number;
   flipX: boolean;
   flipY: boolean;
+  /** Part of the turned picture to keep, as fractions; none = all of it. */
+  crop?: CropRect;
   /** The user's resize choice, applied to the turned picture. */
   resize: Pick<ToolSettings, 'resize' | 'long' | 'percent'>;
   /** Extra shrinking from the size-limit search; 1 = none. */

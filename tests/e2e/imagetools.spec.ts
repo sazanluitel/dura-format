@@ -126,3 +126,74 @@ test('the Compress images tool asks for images and opens the panel', async ({ pa
   await expect(page.locator('#ivEdit')).toBeVisible();
   await expect(copyLine(page)).toContainText('120 × 120');
 });
+
+/** Pixel size and the colour at (x, y) of a picture, decoded by the browser. */
+async function pixelAt(page: Page, bytes: Buffer, x: number, y: number) {
+  return page.evaluate(
+    async ({ b64, x, y }) => {
+      const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const bmp = await createImageBitmap(new Blob([bin]));
+      const c = new OffscreenCanvas(bmp.width, bmp.height);
+      const ctx = c.getContext('2d')!;
+      ctx.drawImage(bmp, 0, 0);
+      return { w: bmp.width, h: bmp.height, rgb: [...ctx.getImageData(x, y, 1, 1).data.slice(0, 3)] };
+    },
+    { b64: bytes.toString('base64'), x, y },
+  );
+}
+
+test('crop: a shape, dragging, turning with the picture, and the copy keeps only that part', async ({
+  page,
+}) => {
+  await openCompress(page, ['photo.png']);
+  const original = readFileSync(fixture('photo.png'));
+  await page.keyboard.press('c');
+  await expect(page.locator('#ctCropBar')).toBeVisible();
+  await expect(page.locator('#ivCrop')).toHaveClass(/editing/);
+
+  // Escape leaves crop, not the viewer.
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#ctCropBar')).toBeHidden();
+  await expect(page.locator('#iv')).toBeVisible();
+
+  await page.locator('#ctCropB').click();
+  await page.locator('#ctAspects [data-a="1:1"]').click();
+  await expect(page.locator('#ivCropSize')).toHaveText('1000 × 1000');
+  await page.locator('#ctCropApply').click();
+  await expect(page.locator('#ctCropInfo')).toHaveText('1000 × 1000');
+  await expect(copyLine(page)).toContainText('1000 × 1000', { timeout: 60_000 });
+
+  // Same format (PNG) keeps every pixel: the copy's corner is the original's pixel (300, 0).
+  const square = await saveCopy(page);
+  const a = await pixelAt(page, square.bytes, 0, 0);
+  const b = await pixelAt(page, original, 300, 0);
+  expect([a.w, a.h]).toEqual([1000, 1000]);
+  expect(a.rgb).toEqual(b.rgb);
+
+  // Free shape: drag the right edge in by about half the box.
+  await page.locator('#ctCropB').click();
+  await page.locator('#ctAspects [data-a="free"]').click();
+  const box = (await page.locator('#ivCropBox').boundingBox())!;
+  const handle = (await page.locator('#ivCropBox i[data-h="e"]').boundingBox())!;
+  await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handle.x + handle.width / 2 - box.width / 2, handle.y + handle.height / 2, {
+    steps: 6,
+  });
+  await page.mouse.up();
+  await page.keyboard.press('Enter');
+  const kept = (await page.locator('#ctCropInfo').textContent())!;
+  const [w, h] = kept.split(' × ').map(Number) as [number, number];
+  expect(h).toBe(1000);
+  expect(w).toBeGreaterThan(450);
+  expect(w).toBeLessThan(550);
+
+  // Turning the picture turns the crop with it.
+  await page.keyboard.press('r');
+  await expect(page.locator('#ctCropInfo')).toHaveText(`${h} × ${w}`);
+  await expect(copyLine(page)).toContainText(`${h} × ${w}`, { timeout: 60_000 });
+
+  await page.locator('#ctCropX').click();
+  await expect(page.locator('#ctCropInfo')).toHaveText('Whole picture');
+  await expect(copyLine(page)).toContainText('1000 × 1600', { timeout: 60_000 });
+});

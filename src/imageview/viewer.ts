@@ -8,6 +8,20 @@ import { ui } from '../ui/toolbar';
 import { hasDocument } from '../document/sources';
 import { folderOf, formatSize } from '../home/recent';
 import { imageOpened, onDocumentOpened } from '../events';
+import {
+  aspectRatio,
+  centredRect,
+  clampRect,
+  dragRect,
+  flipRect,
+  FULL,
+  isFull,
+  nudgeRect,
+  turnRect,
+  type Aspect,
+  type CropRect,
+  type Handle,
+} from '../imagetools/crop';
 
 interface Shown {
   url: string;
@@ -60,7 +74,11 @@ const shown = (): boolean => imageShown(hasDocument());
 let compareUrl: string | null = null;
 let split = 0.5;
 
-export type ViewerChange = 'image' | 'view' | 'closed' | 'side';
+// The crop in use (null: the whole picture) and, while the crop box is shown, the box being edited.
+let crop: CropRect | null = null;
+let cropping: { rect: CropRect; aspect: Aspect } | null = null;
+
+export type ViewerChange = 'image' | 'view' | 'closed' | 'side' | 'crop';
 const changeListeners = new Set<(c: ViewerChange) => void>();
 
 /** Runs when another image is shown, it is turned or flipped, the viewer closes, or a side panel opens. */
@@ -90,6 +108,8 @@ export interface CurrentImage {
   turns: number;
   flipX: boolean;
   flipY: boolean;
+  /** Part of the turned picture to keep; null = all of it. */
+  crop: CropRect | null;
   /** The decoded picture on screen (used to draw SVGs, which the worker cannot decode). */
   element: HTMLImageElement;
   hasExif: boolean;
@@ -110,6 +130,7 @@ export function currentImage(): CurrentImage | null {
     turns,
     flipX,
     flipY,
+    crop: crop ? { ...crop } : null,
     element: byId<HTMLImageElement>('ivImg'),
     hasExif: current.exif !== null,
   };
@@ -127,14 +148,18 @@ export function setCompare(url: string | null): void {
 }
 
 function layoutCompare(tw: number, th: number, sw: number): void {
-  const on = !!compareUrl && !!current && !slideshow;
+  const on = !!compareUrl && !!current && !slideshow && !cropping;
   byId('ivAfterWrap').hidden = !on;
   byId('ivSplit').hidden = !on;
   if (!on) return;
   const after = byId('ivAfter');
-  after.style.width = `${tw * view.scale}px`;
-  after.style.height = `${th * view.scale}px`;
-  after.style.transform = `translate(-50%, -50%) translate(${view.x}px, ${view.y}px)`;
+  // A cropped copy covers only the part it was cut from.
+  const c = crop ?? FULL;
+  const cx = (c.x + c.w / 2 - 0.5) * tw * view.scale;
+  const cy = (c.y + c.h / 2 - 0.5) * th * view.scale;
+  after.style.width = `${c.w * tw * view.scale}px`;
+  after.style.height = `${c.h * th * view.scale}px`;
+  after.style.transform = `translate(-50%, -50%) translate(${view.x + cx}px, ${view.y + cy}px)`;
   const x = Math.round(sw * split);
   byId('ivAfterWrap').style.clipPath = `inset(0 0 0 ${x}px)`;
   byId('ivSplit').style.left = `${x}px`;
@@ -186,6 +211,148 @@ function layout(): void {
   );
   byId('ivZoom').textContent = `${Math.round(view.scale * 100)}%`;
   layoutCompare(tw, th, sw);
+  layoutCrop(tw, th, sw, sh);
+}
+
+/**
+ * The crop box over the picture: with handles while cropping; without, to show what a crop in use keeps
+ * (only while the Compress panel is open, where it applies).
+ */
+function layoutCrop(tw: number, th: number, sw: number, sh: number): void {
+  const layer = byId('ivCrop');
+  const r = cropping?.rect ?? (crop && sideOpen('edit') && !slideshow ? crop : null);
+  layer.hidden = !r || !current;
+  layer.classList.toggle('editing', !!cropping);
+  if (!r || !current) return;
+  const W = tw * view.scale;
+  const H = th * view.scale;
+  const left = sw / 2 + view.x - W / 2;
+  const top = sh / 2 + view.y - H / 2;
+  const box = byId('ivCropBox');
+  box.style.left = `${left + r.x * W}px`;
+  box.style.top = `${top + r.y * H}px`;
+  box.style.width = `${r.w * W}px`;
+  box.style.height = `${r.h * H}px`;
+  const px = cropSizePx(r);
+  byId('ivCropSize').textContent = px ? `${px[0]} × ${px[1]}` : '';
+}
+
+function shownSize(): [number, number] {
+  return current ? turned(current.width, current.height, turns) : [0, 0];
+}
+
+function cropSizePx(r: CropRect): [number, number] | null {
+  const [tw, th] = shownSize();
+  if (!tw) return null;
+  return [Math.max(1, Math.round(r.w * tw)), Math.max(1, Math.round(r.h * th))];
+}
+
+export interface CropState {
+  /** The crop in use, in pixels of the turned picture; null = whole picture. */
+  size: [number, number] | null;
+  editing: boolean;
+  aspect: Aspect;
+}
+
+export function cropState(): CropState {
+  return {
+    size: crop ? cropSizePx(crop) : null,
+    editing: !!cropping,
+    aspect: cropping?.aspect ?? 'free',
+  };
+}
+
+/** Shows the crop box, starting from the crop in use or the whole picture; the view fits to it. */
+export function startCrop(): void {
+  if (!current || slideshow) return;
+  cropping = { rect: crop ? { ...crop } : { ...FULL }, aspect: 'free' };
+  fitting = true;
+  layout();
+  byId('ivCropBox').focus({ preventScroll: true });
+  changed('crop');
+}
+
+export function setCropAspect(aspect: Aspect): void {
+  if (!cropping || !current) return;
+  const [tw, th] = shownSize();
+  cropping = {
+    aspect,
+    rect: aspect === 'free' ? cropping.rect : centredRect(aspectRatio(aspect, tw, th), tw, th),
+  };
+  layout();
+  changed('crop');
+}
+
+export function resetCropBox(): void {
+  if (!cropping) return;
+  cropping = { rect: { ...FULL }, aspect: 'free' };
+  layout();
+  changed('crop');
+}
+
+export function endCrop(apply: boolean): void {
+  if (!cropping) return;
+  const next = apply ? (isFull(cropping.rect) ? null : clampRect(cropping.rect)) : crop;
+  cropping = null;
+  const was = JSON.stringify(crop);
+  crop = next;
+  layout();
+  changed('crop');
+  if (JSON.stringify(crop) !== was) changed('view');
+}
+
+export function clearCrop(): void {
+  cropping = null;
+  if (!crop) return;
+  crop = null;
+  layout();
+  changed('crop');
+  changed('view');
+}
+
+function initCrop(): void {
+  const box = byId('ivCropBox');
+  let drag: { handle: Handle; x: number; y: number; start: CropRect; id: number } | null = null;
+  box.addEventListener('pointerdown', (e) => {
+    if (!cropping || e.button !== 0) return;
+    e.stopPropagation();
+    e.preventDefault();
+    const handle = ((e.target as HTMLElement).dataset.h as Handle | undefined) ?? 'move';
+    drag = { handle, x: e.clientX, y: e.clientY, start: { ...cropping.rect }, id: e.pointerId };
+    box.setPointerCapture(e.pointerId);
+    box.focus({ preventScroll: true });
+  });
+  box.addEventListener('pointermove', (e) => {
+    if (!drag || !cropping || !current || e.pointerId !== drag.id) return;
+    const [tw, th] = shownSize();
+    const dx = (e.clientX - drag.x) / (tw * view.scale);
+    const dy = (e.clientY - drag.y) / (th * view.scale);
+    const ratio = aspectRatio(cropping.aspect, tw, th);
+    cropping.rect = dragRect(drag.start, drag.handle, dx, dy, ratio, tw, th);
+    layout();
+  });
+  const end = (e: PointerEvent) => {
+    if (drag?.id !== e.pointerId) return;
+    drag = null;
+    changed('crop');
+  };
+  box.addEventListener('pointerup', end);
+  box.addEventListener('pointercancel', end);
+}
+
+/** Keys while the crop box is shown: arrows move it (Shift: further), Enter applies, Escape cancels. */
+function cropKey(e: KeyboardEvent): boolean {
+  if (!cropping) return false;
+  if (e.key === 'Escape') endCrop(false);
+  else if (e.key === 'Enter') endCrop(true);
+  else if (e.key.startsWith('Arrow')) {
+    const step = e.shiftKey ? 0.05 : 0.005;
+    const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+    const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+    cropping.rect = nudgeRect(cropping.rect, dx, dy);
+    layout();
+  } else return false;
+  return true;
 }
 
 function zoomTo(scale: number, px = 0, py = 0): void {
@@ -202,15 +369,22 @@ function fit(): void {
 
 function rotate(by: 1 | -1): void {
   turns = (turns + by + 4) % 4;
+  // The crop stays on the same part of the picture.
+  if (crop) crop = turnRect(crop, by);
+  if (cropping) cropping.rect = turnRect(cropping.rect, by);
   // A turned image usually needs a different fit; a zoomed one keeps its zoom.
   layout();
+  if (crop || cropping) changed('crop');
   changed('view');
 }
 
 function flip(axis: 'x' | 'y'): void {
   if (axis === 'x') flipX = !flipX;
   else flipY = !flipY;
+  if (crop) crop = flipRect(crop, axis);
+  if (cropping) cropping.rect = flipRect(cropping.rect, axis);
   layout();
+  if (crop || cropping) changed('crop');
   changed('view');
 }
 
@@ -302,7 +476,11 @@ export function setSide(which: SidePanel | null): void {
     byId(btn).classList.toggle('on', on);
     byId(btn).setAttribute('aria-pressed', String(on));
   }
-  if (which !== 'edit') setCompare(null);
+  if (which !== 'edit') {
+    setCompare(null);
+    // The crop box belongs to the Compress panel.
+    if (cropping) endCrop(false);
+  }
   try {
     localStorage.setItem(INFO_KEY, which === 'info' ? '1' : '0');
   } catch (err) {
@@ -424,10 +602,13 @@ async function show(i: number): Promise<void> {
   current = { url, kind, width, height, bytes: bytes.length, exif };
   turns = 0;
   flipX = flipY = false;
+  crop = null;
+  cropping = null;
   fitting = true;
   layout();
   renderInfo();
   changed('image');
+  changed('crop');
   if (!announced) {
     announced = true;
     remember(src, img, current);
@@ -535,6 +716,7 @@ function wake(): void {
 
 async function startSlideshow(): Promise<void> {
   if (slideshow || !set.length) return;
+  endCrop(false);
   slideshow = true;
   paused = false;
   const iv = byId('iv');
@@ -612,6 +794,11 @@ function onKey(e: KeyboardEvent): void {
   // The split line moves with arrows itself; a focused button takes Space and Enter as a click.
   if (target.closest('.ivsplit') || ((e.key === ' ' || e.key === 'Enter') && target.closest('button')))
     return;
+  if (cropKey(e)) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
   e.stopImmediatePropagation();
   const mod = e.ctrlKey || e.metaKey;
   const k = e.key;
@@ -641,6 +828,7 @@ function onKey(e: KeyboardEvent): void {
   else if (low === 'h') flip('x');
   else if (low === 'v') flip('y');
   else if (low === 'i') setInfoOpen(!sideOpen('info'));
+  else if (low === 'c') byId('ivCropB').click();
   else handled = false;
   if (handled) e.preventDefault();
   if (slideshow) wake();
@@ -681,7 +869,7 @@ function initPointer(): void {
   };
 
   stage.addEventListener('pointerdown', (e) => {
-    if ((e.target as Element).closest('.ivnav, .ivsplit')) return;
+    if ((e.target as Element).closest('.ivnav, .ivsplit, .ivcropbox')) return;
     if (slideshow) {
       if (e.button === 0) go(1, true);
       return;
@@ -769,6 +957,12 @@ export function initImageViewer(): void {
   byId('ivEditB').onclick = () => setSide(sideOpen('edit') ? null : 'edit');
   byId('ivEditClose').onclick = () => setSide(null);
   initSplit();
+  initCrop();
+  byId('ivCropB').onclick = () => {
+    if (!sideOpen('edit')) setSide('edit');
+    if (cropping) endCrop(true);
+    else startCrop();
+  };
   byId('ivInfoClose').onclick = () => setInfoOpen(false);
   byId('ivGpsShow').onclick = showGps;
   let infoWanted = false;

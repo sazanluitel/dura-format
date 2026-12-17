@@ -2,15 +2,23 @@ import { byId, toast } from '../ui/dom';
 import { platform, sinkFor } from '../platform';
 import { sniffImage } from '../imageview/format';
 import {
+  clearCrop,
+  cropState,
   currentImage,
+  endCrop,
   imageList,
   onViewerChange,
   openImages,
+  resetCropBox,
   setCompare,
+  setCropAspect,
   setSide,
   sideOpen,
+  startCrop,
   type CurrentImage,
 } from '../imageview/viewer';
+import { cropPixels, type Aspect } from './crop';
+import { turned } from '../imageview/viewMath';
 import { imageShown } from '../ui/shell';
 import { hasDocument } from '../document/sources';
 import { pickedFrom } from '../document/openFiles';
@@ -83,7 +91,15 @@ function saveSettings(): void {
 const panelShown = (): boolean => imageShown(hasDocument()) && sideOpen('edit');
 
 const signature = (cur: CurrentImage): string =>
-  JSON.stringify([cur.key, cur.turns, cur.flipX, cur.flipY, settings]);
+  JSON.stringify([cur.key, cur.turns, cur.flipX, cur.flipY, cur.crop, settings]);
+
+/** Long side of the copy before any resize: the crop's, when there is one. */
+function keptLongSide(cur: CurrentImage): number {
+  const [tw, th] = turned(cur.width, cur.height, cur.turns);
+  if (!cur.crop) return Math.max(tw, th);
+  const c = cropPixels(cur.crop, tw, th);
+  return Math.max(c.w, c.h);
+}
 
 /** SVG cannot be decoded in a worker: draw it here, at the size the copy will have. */
 function svgPixels(el: HTMLImageElement, w: number, h: number): ImageData {
@@ -125,6 +141,7 @@ async function jobFor(cur: CurrentImage): Promise<Job> {
     turns: cur.turns,
     flipX: cur.flipX,
     flipY: cur.flipY,
+    crop: cur.crop ?? undefined,
   };
 }
 
@@ -244,7 +261,7 @@ async function refresh(): Promise<void> {
       job,
       settings,
       () => g !== gen,
-      Math.max(cur.width, cur.height),
+      keptLongSide(cur),
       (step) => {
         if (g === gen) renderStatus(`Finding the best quality under the limit… (try ${step})`);
       },
@@ -303,12 +320,7 @@ async function saveCurrent(): Promise<void> {
       if (!out) {
         setProgress('Compressing…');
         gen++;
-        out = await produce(
-          await jobFor(cur),
-          settings,
-          () => stopRequested,
-          Math.max(cur.width, cur.height),
-        );
+        out = await produce(await jobFor(cur), settings, () => stopRequested, keptLongSide(cur));
       }
       setProgress(null);
       const saved = await platform().saveCopy(out.r.bytes, outputName(cur.source.name, out.format));
@@ -322,7 +334,7 @@ async function saveCurrent(): Promise<void> {
   void refresh();
 }
 
-/** Every image of the set with the same settings; turning applies to the shown image only. */
+/** Every image of the set with the same settings; turning and cropping apply to the shown image only. */
 async function saveAll(): Promise<void> {
   const list = imageList();
   if (list.length < 2) return;
@@ -362,6 +374,7 @@ async function saveAll(): Promise<void> {
           turns: here?.turns ?? 0,
           flipX: here?.flipX ?? false,
           flipY: here?.flipY ?? false,
+          crop: here?.crop ?? undefined,
         };
         const out = await produce(job, settings, () => stopRequested);
         await target.write(out.r.bytes, outputName(src.name, out.format));
@@ -477,8 +490,39 @@ async function startTool(focus: 'compress' | 'convert'): Promise<void> {
   else byId(settings.mode === 'target' ? 'ctT' : 'ctQ').focus();
 }
 
+function syncCrop(): void {
+  const c = cropState();
+  byId('ctCropInfo').textContent = c.size ? `${c.size[0]} × ${c.size[1]}` : 'Whole picture';
+  byId('ctCropX').hidden = !c.size || c.editing;
+  byId('ctCropB').hidden = c.editing;
+  byId('ctCropB').textContent = c.size ? 'Change' : 'Crop';
+  byId('ctCropBar').hidden = !c.editing;
+  byId('ctAspects')
+    .querySelectorAll<HTMLButtonElement>('button')
+    .forEach((b) => {
+      const on = b.dataset.a === c.aspect;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  byId('ivCropB').classList.toggle('on', c.editing);
+  byId('ivCropB').setAttribute('aria-pressed', String(c.editing));
+}
+
+function initCropControls(): void {
+  byId('ctCropB').onclick = () => startCrop();
+  byId('ctCropX').onclick = () => clearCrop();
+  byId('ctCropReset').onclick = () => resetCropBox();
+  byId('ctCropCancel').onclick = () => endCrop(false);
+  byId('ctCropApply').onclick = () => endCrop(true);
+  byId('ctAspects')
+    .querySelectorAll<HTMLButtonElement>('button')
+    .forEach((b) => (b.onclick = () => setCropAspect(b.dataset.a as Aspect)));
+}
+
 export function initImageTools(): void {
   syncForm();
+  initCropControls();
+  syncCrop();
   byId('ctFormat').onchange = () =>
     change({ format: byId<HTMLSelectElement>('ctFormat').value as ToolSettings['format'] });
   byId('ctModeQ').onclick = () => change({ mode: 'quality' });
@@ -503,6 +547,10 @@ export function initImageTools(): void {
   byId('tCompressImg').onclick = () => void startTool('compress');
   byId('tConvertImg').onclick = () => void startTool('convert');
   onViewerChange((c) => {
+    if (c === 'crop') {
+      syncCrop();
+      return;
+    }
     if (c === 'closed') {
       gen++;
       clearResult();

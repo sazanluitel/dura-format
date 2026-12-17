@@ -5,6 +5,7 @@
 import type { EncodeRequest, WorkerReply } from './protocol';
 import { outputSize } from './options';
 import { encoders, resizer } from './codecs';
+import { cropPixels, isFull } from './crop';
 
 /**
  * Decoding a large photo is the slowest step, and the target-size search encodes the same picture many
@@ -12,12 +13,13 @@ import { encoders, resizer } from './codecs';
  */
 let decoded: { key: string; img: ImageData } | null = null;
 let resized: { key: string; img: ImageData } | null = null;
+let croppedCache: { key: string; img: ImageData } | null = null;
 
 async function decode(req: EncodeRequest): Promise<ImageData> {
   const key = `${req.sourceKey}|${req.turns}|${req.flipX}|${req.flipY}`;
   if (decoded?.key === key) return decoded.img;
   if (!req.bytes && !req.pixels) throw new Error('The picture was not sent');
-  decoded = resized = null;
+  decoded = resized = croppedCache = null;
   let bitmap: ImageBitmap;
   if (req.pixels) bitmap = await createImageBitmap(req.pixels);
   // The photo's own rotation (EXIF) is applied here, since the copy will not carry EXIF.
@@ -41,13 +43,29 @@ async function decode(req: EncodeRequest): Promise<ImageData> {
   return img;
 }
 
+/** The part of the turned picture the user kept. */
+function cropped(req: EncodeRequest, full: ImageData): ImageData {
+  if (isFull(req.crop)) return full;
+  const c = cropPixels(req.crop!, full.width, full.height);
+  const key = `${decoded?.key}|${c.x},${c.y},${c.w},${c.h}`;
+  if (croppedCache?.key === key) return croppedCache.img;
+  const out = new ImageData(c.w, c.h);
+  const rowBytes = c.w * 4;
+  for (let y = 0; y < c.h; y++) {
+    const from = ((c.y + y) * full.width + c.x) * 4;
+    out.data.set(full.data.subarray(from, from + rowBytes), y * rowBytes);
+  }
+  croppedCache = { key, img: out };
+  return out;
+}
+
 async function sized(req: EncodeRequest, full: ImageData): Promise<ImageData> {
   const [rw, rh] = outputSize(full.width, full.height, req.resize);
   const scale = Math.min(1, Math.max(0, req.scale));
   const width = Math.max(1, Math.round(rw * scale));
   const height = Math.max(1, Math.round(rh * scale));
   if (width >= full.width && height >= full.height) return full;
-  const key = `${decoded?.key}|${width}x${height}`;
+  const key = `${decoded?.key}|${JSON.stringify(req.crop ?? null)}|${width}x${height}`;
   if (resized?.key === key) return resized.img;
   const resize = await resizer();
   // Lanczos keeps photos sharp when they are made smaller. It works in place, so it gets a copy.
@@ -86,7 +104,7 @@ function onWhite(img: ImageData): ImageData {
 }
 
 async function encode(req: EncodeRequest): Promise<WorkerReply> {
-  const full = await decode(req);
+  const full = cropped(req, await decode(req));
   let img = await sized(req, full);
   if (req.format === 'jpeg') img = onWhite(img);
   const enc = await encoders[req.format]();
@@ -104,7 +122,7 @@ scope.onmessage = (e) => {
   const req = e.data;
   if ('type' in req && req.type === 'forget') {
     queue = queue.then(() => {
-      decoded = resized = null;
+      decoded = resized = croppedCache = null;
     });
     return;
   }

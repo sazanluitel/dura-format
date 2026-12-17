@@ -579,6 +579,14 @@
         <span class="vsep"></span>
         <button
           class="tb"
+          id="ivCropB"
+          title="Crop: keep part of the picture in the copy (C)"
+          aria-controls="ivEdit"
+        >
+          <svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2" /></svg>
+        </button>
+        <button
+          class="tb"
           id="ivEditB"
           title="Compress, resize or convert, and save a copy"
           aria-controls="ivEdit"
@@ -616,6 +624,19 @@
         <div class="ivstage" id="ivStage">
           <div class="ivcheck" id="ivCheck"></div>
           <img id="ivImg" alt="" draggable="false" />
+          <div class="ivcrop" id="ivCrop" hidden>
+            <div
+              class="ivcropbox"
+              id="ivCropBox"
+              tabindex="0"
+              role="group"
+              aria-label="Crop area. Drag the edges or corners; drag inside or use the arrow keys to move it. Enter applies, Escape cancels."
+            >
+              <i data-h="nw"></i><i data-h="n"></i><i data-h="ne"></i><i data-h="e"></i><i data-h="se"></i
+              ><i data-h="s"></i><i data-h="sw"></i><i data-h="w"></i>
+              <span class="ivcropsize" id="ivCropSize"></span>
+            </div>
+          </div>
           <div class="ivafterwrap" id="ivAfterWrap" hidden>
             <img id="ivAfter" alt="Compressed copy" draggable="false" />
           </div>
@@ -646,6 +667,31 @@
             </button>
           </header>
           <div class="ctform">
+            <div class="ctrow">
+              <span>Crop</span>
+              <span class="ctcropv"
+                ><span id="ctCropInfo">Whole picture</span
+                ><button type="button" id="ctCropX" class="sm" hidden>Remove</button
+                ><button type="button" id="ctCropB" class="sm">Crop</button></span
+              >
+            </div>
+            <div class="ctcropbar" id="ctCropBar" hidden>
+              <div class="ctchips" id="ctAspects" role="group" aria-label="Shape">
+                <button type="button" data-a="free">Free</button
+                ><button type="button" data-a="original">Original</button
+                ><button type="button" data-a="1:1">1:1</button><button type="button" data-a="4:3">4:3</button
+                ><button type="button" data-a="3:4">3:4</button><button type="button" data-a="3:2">3:2</button
+                ><button type="button" data-a="2:3">2:3</button
+                ><button type="button" data-a="16:9">16:9</button
+                ><button type="button" data-a="9:16">9:16</button>
+              </div>
+              <p class="hint">Drag the edges or corners; drag inside to move. Enter applies, Esc cancels.</p>
+              <div class="ctcropacts">
+                <button type="button" id="ctCropReset">Reset</button
+                ><button type="button" id="ctCropCancel">Cancel</button
+                ><button type="button" class="primary" id="ctCropApply">Apply crop</button>
+              </div>
+            </div>
             <label class="ctrow"
               >Format
               <select id="ctFormat">
@@ -711,7 +757,9 @@
               />
               <span id="ctResizeU">px</span>
             </div>
-            <p class="hint">Camera details and location are not copied. Rotate and flip apply to the copy.</p>
+            <p class="hint">
+              Camera details and location are not copied. Crop, rotate and flip apply to the copy.
+            </p>
           </div>
           <div class="ctresult" id="ctResult" aria-live="polite"></div>
           <div class="ctacts">

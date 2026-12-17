@@ -2734,3 +2734,141 @@ main:not(.grid) .go {
     display: none;
   }
 }
+/* Crop: the box over the picture; outside it is dimmed */
+.ivcrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+.ivcropbox {
+  position: absolute;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  outline: 1px solid rgba(255, 255, 255, 0.9);
+}
+.ivcrop.editing .ivcropbox {
+  pointer-events: auto;
+  cursor: move;
+  touch-action: none;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  /* Rule of thirds */
+  background-image:
+    linear-gradient(
+      to right,
+      transparent calc(33.33% - 0.5px),
+      rgba(255, 255, 255, 0.45) calc(33.33% - 0.5px) calc(33.33% + 0.5px),
+      transparent calc(33.33% + 0.5px) calc(66.67% - 0.5px),
+      rgba(255, 255, 255, 0.45) calc(66.67% - 0.5px) calc(66.67% + 0.5px),
+      transparent calc(66.67% + 0.5px)
+    ),
+    linear-gradient(
+      to bottom,
+      transparent calc(33.33% - 0.5px),
+      rgba(255, 255, 255, 0.45) calc(33.33% - 0.5px) calc(33.33% + 0.5px),
+      transparent calc(33.33% + 0.5px) calc(66.67% - 0.5px),
+      rgba(255, 255, 255, 0.45) calc(66.67% - 0.5px) calc(66.67% + 0.5px),
+      transparent calc(66.67% + 0.5px)
+    );
+}
+.ivcropbox:focus-visible {
+  outline: 2px solid var(--acc);
+}
+.ivcropbox i {
+  display: none;
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  background: #fff;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-radius: 2px;
+}
+.ivcrop.editing .ivcropbox i {
+  display: block;
+}
+.ivcropbox i[data-h='nw'] {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.ivcropbox i[data-h='n'] {
+  left: 50%;
+  top: 0;
+  cursor: ns-resize;
+}
+.ivcropbox i[data-h='ne'] {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.ivcropbox i[data-h='e'] {
+  left: 100%;
+  top: 50%;
+  cursor: ew-resize;
+}
+.ivcropbox i[data-h='se'] {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+.ivcropbox i[data-h='s'] {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+.ivcropbox i[data-h='sw'] {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+.ivcropbox i[data-h='w'] {
+  left: 0;
+  top: 50%;
+  cursor: ew-resize;
+}
+.ivcropsize {
+  position: absolute;
+  left: 50%;
+  bottom: 8px;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  display: none;
+}
+.ivcrop.editing .ivcropsize {
+  display: block;
+}
+.ctcropv {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.ctcropv button {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 12.5px;
+}
+.ctcropbar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--soft);
+}
+.ctcropacts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.ctcropacts button {
+  height: 30px;
+  padding: 0 12px;
+}
