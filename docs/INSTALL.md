@@ -48,3 +48,47 @@ the shortcut is taken; click the shortcut and press another, such as Ctrl+Alt+A.
 
 Settings > Apps > Installed apps > **Dura Format** > Uninstall. This also removes it from Default apps;
 Windows then asks which app should open PDFs.
+
+# Installing Dura Format on Linux (Ubuntu, Zorin OS, Linux Mint)
+
+The `.deb` package works on Ubuntu 22.04 or newer and the systems built on it (Zorin OS 17 and 18,
+Linux Mint 21 and 22).
+
+## Install
+
+Open a terminal in the folder with the file and run:
+
+```bash
+sudo apt install "./Dura Format_0.2.0_amd64.deb"
+```
+
+`apt` also installs what the app needs. Dura Format then appears in the app menu and in **Open with**
+for PDFs and photos.
+
+## Make it your default PDF and photo app
+
+Click **Set as default** in the notice in Dura Format, or **Settings** > **Make Dura Format the default**.
+Linux lets the app make the change itself, so nothing else opens.
+
+## Screenshots
+
+1. Open **Settings** > **Screenshot** and tick **Take screenshots with a shortcut** (Alt+A unless you
+   choose another).
+2. Press the shortcut in any app, select an area, draw on it if you like, and press **Enter** to copy it.
+
+The shortcut is added to your desktop's own keyboard shortcuts (Settings > Keyboard > Custom Shortcuts),
+so nothing runs in the background. On Wayland (the default on new Zorin and Ubuntu) the desktop may ask
+once whether Dura Format may take screenshots; allow it. On Wayland you drag over what you want;
+clicking a window to take it works only on X11.
+
+## Update
+
+Install the newer `.deb` the same way; it replaces the old version.
+
+## Uninstall
+
+First untick **Settings** > **Screenshot** in Dura Format (this removes its keyboard shortcut), then run:
+
+```bash
+sudo apt remove dura-format
+```

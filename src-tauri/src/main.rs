@@ -9,5 +9,10 @@ fn main() {
         dura_format_lib::shot::helper::run();
         return;
     }
+    // Keeps a copied screenshot on the Linux clipboard after the app closes; no window, no web view.
+    #[cfg(target_os = "linux")]
+    if std::env::args().nth(1).as_deref() == Some(dura_format_lib::shot::linux::CLIP_ARG) {
+        std::process::exit(dura_format_lib::shot::linux::serve_clipboard());
+    }
     dura_format_lib::run();
 }

@@ -1,5 +1,6 @@
-//! Whether Dura Format is the default app for PDFs and images, and opening the Windows settings page to make it so.
-//! Windows does not let an app set itself as the default: only the user can, in Settings > Default apps.
+//! Whether Dura Format is the default app for PDFs and images, and how to make it so. Windows does not let an
+//! app set itself as the default (only the user can, in Settings > Default apps), so there this opens that
+//! page; Linux lets the app set it directly with xdg-mime, which it does only when the user clicks the button.
 
 /// The class the installer registers PDFs under (bundle > fileAssociations > name in tauri.conf.json).
 #[cfg(windows)]
@@ -65,14 +66,122 @@ fn status_for(ext: &str, prog_id: &str) -> &'static str {
     "other"
 }
 
-/// "default", "other" (another app opens PDFs) or "unsupported" (not Windows, or not known).
+#[cfg(target_os = "linux")]
+mod linux {
+    pub const PDF: &[&str] = &["application/pdf"];
+    /// A photo viewer is judged by JPEG and PNG, as on Windows.
+    pub const MAIN_IMAGES: &[&str] = &["image/jpeg", "image/png"];
+    /// Everything the .deb's desktop entry lists (installer/linux.desktop).
+    pub const ALL_IMAGES: &[&str] = &[
+        "image/jpeg",
+        "image/png",
+        "image/apng",
+        "image/gif",
+        "image/webp",
+        "image/bmp",
+        "image/avif",
+        "image/svg+xml",
+        "image/x-icon",
+        "image/vnd.microsoft.icon",
+    ];
+
+    /// The name of the installed desktop entry, found where the system looks for them.
+    pub fn desktop_id() -> Option<String> {
+        let mut dirs = vec![
+            std::env::var("XDG_DATA_HOME")
+                .ok()
+                .filter(|d| !d.is_empty())
+                .or_else(|| {
+                    std::env::var("HOME")
+                        .ok()
+                        .map(|h| format!("{h}/.local/share"))
+                }),
+        ];
+        let system = std::env::var("XDG_DATA_DIRS")
+            .ok()
+            .filter(|d| !d.is_empty())
+            .unwrap_or_else(|| "/usr/local/share:/usr/share".into());
+        dirs.extend(system.split(':').map(|d| Some(d.to_string())));
+        ["dura-format.desktop", "Dura Format.desktop"]
+            .into_iter()
+            .find(|name| {
+                dirs.iter().flatten().any(|d| {
+                    std::path::Path::new(d)
+                        .join("applications")
+                        .join(name)
+                        .is_file()
+                })
+            })
+            .map(str::to_string)
+    }
+
+    fn query(mime: &str) -> Option<String> {
+        let out = std::process::Command::new("xdg-mime")
+            .args(["query", "default", mime])
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+    }
+
+    pub fn status(mimes: &[&str]) -> &'static str {
+        let Some(ours) = desktop_id() else {
+            return "unsupported";
+        };
+        let mut all = true;
+        for mime in mimes {
+            match query(mime) {
+                Some(app) if app == ours => {}
+                Some(_) => all = false,
+                None => return "unsupported",
+            }
+        }
+        if all { "default" } else { "other" }
+    }
+
+    pub fn make_default() -> Result<(), String> {
+        let ours =
+            desktop_id().ok_or("Dura Format's menu entry was not found; reinstall the app")?;
+        let out = std::process::Command::new("xdg-mime")
+            .args(["default", &ours])
+            .args(PDF.iter().chain(ALL_IMAGES))
+            .output()
+            .map_err(|e| format!("could not change the default apps: {e}"))?;
+        if out.status.success() {
+            Ok(())
+        } else {
+            Err(format!(
+                "could not change the default apps: {}",
+                String::from_utf8_lossy(&out.stderr).trim()
+            ))
+        }
+    }
+}
+
+/// How the default is changed: "settings" (the user chooses in Windows Settings) or "direct" (Linux: the
+/// app sets it when the user clicks).
+#[tauri::command]
+pub fn default_apps_how() -> &'static str {
+    if cfg!(target_os = "linux") {
+        "direct"
+    } else {
+        "settings"
+    }
+}
+
+/// "default", "other" (another app opens PDFs) or "unsupported" (not known on this system).
 #[tauri::command]
 pub fn pdf_default_status() -> &'static str {
     #[cfg(windows)]
     {
         status_for("pdf", PROG_ID)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::status(linux::PDF)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         "unsupported"
     }
@@ -95,13 +204,18 @@ pub fn image_default_status() -> &'static str {
             "unsupported"
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::status(linux::MAIN_IMAGES)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         "unsupported"
     }
 }
 
-/// Opens Settings > Default apps at Dura Format's page (Windows 11), or at the list on older versions.
+/// Windows: opens Settings > Default apps at Dura Format's page (Windows 11), or the list on older versions.
+/// Linux: makes Dura Format the default for PDFs and photos.
 #[tauri::command]
 pub fn open_default_apps_settings() -> Result<(), String> {
     #[cfg(windows)]
@@ -123,9 +237,13 @@ pub fn open_default_apps_settings() -> Result<(), String> {
             .map(|_| ())
             .map_err(|e| format!("could not open Settings: {e}"))
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     {
-        Err("only available on Windows".into())
+        linux::make_default()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        Err("not available on this system".into())
     }
 }
 

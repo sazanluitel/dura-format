@@ -1,4 +1,5 @@
-//! The screenshot shortcut as the user writes it ("Alt+A") and as Windows registers it (modifiers + key code).
+//! The screenshot shortcut as the user writes it ("Alt+A"), as Windows registers it (modifiers + key code)
+//! and as GNOME stores it ("<Alt>a").
 
 pub const MOD_ALT: u32 = 0x1;
 pub const MOD_CONTROL: u32 = 0x2;
@@ -112,6 +113,45 @@ impl Shortcut {
         out.push_str(&key_name(self.vk));
         out
     }
+
+    /// The GNOME accelerator for a custom keyboard shortcut: "<Control><Alt>a", "Print", "<Alt>F12".
+    pub fn gnome_accel(&self) -> String {
+        let mut out = String::new();
+        for (on, name) in [
+            (self.ctrl, "<Control>"),
+            (self.alt, "<Alt>"),
+            (self.shift, "<Shift>"),
+        ] {
+            if on {
+                out.push_str(name);
+            }
+        }
+        out.push_str(&match self.vk {
+            PRINT_SCREEN => "Print".to_string(),
+            0x41..=0x5A => key_name(self.vk).to_ascii_lowercase(),
+            _ => key_name(self.vk),
+        });
+        out
+    }
+
+    /// Reads back what `gnome_accel` wrote; None for anything else (a binding the user changed in GNOME
+    /// Settings to keys this app cannot show).
+    pub fn from_gnome_accel(accel: &str) -> Option<Shortcut> {
+        let mut rest = accel.trim();
+        let mut label = String::new();
+        while let Some(after) = rest.strip_prefix('<') {
+            let (name, tail) = after.split_once('>')?;
+            label.push_str(match name.to_ascii_lowercase().as_str() {
+                "control" | "ctrl" | "primary" => "Ctrl+",
+                "alt" => "Alt+",
+                "shift" => "Shift+",
+                _ => return None,
+            });
+            rest = tail;
+        }
+        label.push_str(if rest == "Print" { "PrintScreen" } else { rest });
+        Shortcut::parse(&label).ok()
+    }
 }
 
 #[cfg(test)]
@@ -132,6 +172,28 @@ mod tests {
         assert_eq!(Shortcut::parse("Alt+7").unwrap().label(), "Alt+7");
         assert_eq!(Shortcut::parse("PrintScreen").unwrap().modifiers(), 0);
         assert_eq!(Shortcut::parse(DEFAULT).unwrap().label(), DEFAULT);
+    }
+
+    #[test]
+    fn converts_to_and_from_gnome_accelerators() {
+        for (label, accel) in [
+            ("Alt+A", "<Alt>a"),
+            ("Ctrl+Alt+Shift+S", "<Control><Alt><Shift>s"),
+            ("Alt+F12", "<Alt>F12"),
+            ("Ctrl+Alt+7", "<Control><Alt>7"),
+            ("PrintScreen", "Print"),
+        ] {
+            let s = Shortcut::parse(label).unwrap();
+            assert_eq!(s.gnome_accel(), accel);
+            assert_eq!(Shortcut::from_gnome_accel(accel), Some(s));
+        }
+        assert_eq!(
+            Shortcut::from_gnome_accel("<Primary><Alt>a").map(|s| s.label()),
+            Some("Ctrl+Alt+A".into())
+        );
+        assert_eq!(Shortcut::from_gnome_accel("<Super>a"), None);
+        assert_eq!(Shortcut::from_gnome_accel("<Alt"), None);
+        assert_eq!(Shortcut::from_gnome_accel("a"), None);
     }
 
     #[test]

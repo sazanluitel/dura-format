@@ -105,22 +105,50 @@ pub fn decode(b: &[u8]) -> Result<Capture<'_>, String> {
     })
 }
 
-/// What the screenshot page reads: width, height, dpi, window count, the windows, then RGBA pixels.
-pub fn page_payload(c: &Capture<'_>) -> Vec<u8> {
-    let mut out = Vec::with_capacity(16 + c.windows.len() * 16 + c.bgra.len());
-    for v in [c.width, c.height, c.dpi, c.windows.len() as u32] {
+fn page_header(width: u32, height: u32, dpi: u32, windows: &[[i32; 4]], pixels: usize) -> Vec<u8> {
+    let mut out = Vec::with_capacity(16 + windows.len() * 16 + pixels);
+    for v in [width, height, dpi, windows.len() as u32] {
         out.extend_from_slice(&v.to_le_bytes());
     }
-    for r in &c.windows {
+    for r in windows {
         for v in r {
             out.extend_from_slice(&v.to_le_bytes());
         }
     }
+    out
+}
+
+/// What the screenshot page reads: width, height, dpi, window count, the windows, then RGBA pixels.
+pub fn page_payload(c: &Capture<'_>) -> Vec<u8> {
+    let mut out = page_header(c.width, c.height, c.dpi, &c.windows, c.bgra.len());
     for px in c.bgra.as_chunks::<4>().0 {
         // Screen captures carry no alpha; the page needs it opaque.
         out.extend_from_slice(&[px[2], px[1], px[0], 255]);
     }
     out
+}
+
+/// The page payload from RGBA pixels already captured in this process (Linux). Alpha is forced opaque.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+pub fn page_payload_rgba(
+    width: u32,
+    height: u32,
+    windows: &[[i32; 4]],
+    rgba: &[u8],
+) -> Result<Vec<u8>, String> {
+    if width == 0
+        || height == 0
+        || width > MAX_SIDE
+        || height > MAX_SIDE
+        || rgba.len() != width as usize * height as usize * 4
+    {
+        return Err("the capture has no usable size".into());
+    }
+    let mut out = page_header(width, height, 96, windows, rgba.len());
+    for px in rgba.as_chunks::<4>().0 {
+        out.extend_from_slice(&[px[0], px[1], px[2], 255]);
+    }
+    Ok(out)
 }
 
 /// A CF_DIB clipboard bitmap (header + bottom-up BGRA rows) from top-down RGBA pixels.
@@ -185,6 +213,16 @@ mod tests {
         let mut empty = good;
         empty[8..12].copy_from_slice(&0u32.to_le_bytes());
         assert!(decode(&empty).is_err());
+    }
+
+    #[test]
+    fn rgba_captures_reach_the_page_opaque_and_sizes_are_checked() {
+        let page = page_payload_rgba(2, 1, &[[1, 2, 3, 4]], &[9, 8, 7, 0, 6, 5, 4, 128]).unwrap();
+        assert_eq!(&page[..4], &2u32.to_le_bytes());
+        assert_eq!(&page[12..16], &1u32.to_le_bytes());
+        assert_eq!(&page[32..], &[9, 8, 7, 255, 6, 5, 4, 255]);
+        assert!(page_payload_rgba(2, 2, &[], &[0; 8]).is_err());
+        assert!(page_payload_rgba(0, 1, &[], &[]).is_err());
     }
 
     #[test]

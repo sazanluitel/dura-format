@@ -78,6 +78,12 @@
         "role": "Editor"
       }
     ],
+    "linux": {
+      "deb": {
+        "desktopTemplate": "installer/linux.desktop",
+        "depends": ["xdg-utils", "libglib2.0-bin"]
+      }
+    },
     "publisher": "Dura Format",
     "copyright": "Copyright 2026 Dura Format",
     "windows": {

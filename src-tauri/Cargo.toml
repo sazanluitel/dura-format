@@ -38,6 +38,14 @@ windows-sys = { version = "0.61", features = [
   "Win32_UI_WindowsAndMessaging",
 ] }
 
+# Linux screenshots: X11 capture, the Wayland screenshot portal (zbus is already used by Tauri), reading the
+# portal's PNG, and keeping a copied picture on the clipboard.
+[target.'cfg(target_os = "linux")'.dependencies]
+x11rb = { version = "0.13", features = ["randr"] }
+zbus = "5"
+png = "0.18"
+arboard = { version = "3.7", default-features = false, features = ["image-data"] }
+
 [target.'cfg(any(target_os = "macos", windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = "2"
 

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+GenericName=PDF and Image Viewer
+{{#if comment}}
+Comment={{comment}}
+{{/if}}
+Exec={{exec}} %F
+Icon={{icon}}
+Terminal=false
+Categories={{categories}}
+Keywords=PDF;image;photo;viewer;sign;annotate;screenshot;
+MimeType=application/pdf;image/jpeg;image/png;image/apng;image/gif;image/webp;image/bmp;image/avif;image/svg+xml;image/x-icon;image/vnd.microsoft.icon;

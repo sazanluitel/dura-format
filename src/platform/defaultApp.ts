@@ -41,13 +41,20 @@ function snoozed(kind: Kind): boolean {
   return Number.isFinite(until) && until > Date.now();
 }
 
+/** "settings": Windows, where only the user may choose, in Settings. "direct": Linux, where the app sets it. */
+let how: 'settings' | 'direct' = 'settings';
+
 /**
  * Windows only lets the user choose default apps, in Settings, so this opens that page; when the user
- * comes back to the app, the choice is checked again.
+ * comes back to the app, the choice is checked again. On Linux the same call makes the change at once.
  */
 async function openSettings(after: () => void): Promise<void> {
   try {
     await invoke('open_default_apps_settings');
+    if (how === 'direct') {
+      after();
+      return;
+    }
     const back = () => {
       window.removeEventListener('focus', back);
       after();
@@ -55,11 +62,15 @@ async function openSettings(after: () => void): Promise<void> {
     window.addEventListener('focus', back);
   } catch (err) {
     console.error(err);
-    toast('Could not open Windows Settings. Open Settings > Apps > Default apps and choose Dura Format.');
+    toast(
+      how === 'direct'
+        ? 'Could not make Dura Format the default app'
+        : 'Could not open Windows Settings. Open Settings > Apps > Default apps and choose Dura Format.',
+    );
   }
 }
 
-/** Desktop app on Windows: if another app opens these files, offer to make Dura Format the default. */
+/** Desktop app: if another app opens these files, offer to make Dura Format the default. */
 async function offer(kind: Kind): Promise<void> {
   const k = KINDS[kind];
   if (snoozed(kind) || (await status(kind)) !== 'other') return;
@@ -87,7 +98,13 @@ async function showDefaults(): Promise<void> {
   byId('defaultsInfo').textContent = `PDFs open in ${word(pdf)}; photos open in ${word(image)}.`;
 }
 
-export function offerDefaultApps(): void {
+export async function offerDefaultApps(): Promise<void> {
+  how = await invoke<'settings' | 'direct'>('default_apps_how').catch(() => 'settings' as const);
+  if (how === 'direct') {
+    const go = byId('defaultsGo');
+    go.textContent = 'Make Dura Format the default';
+    go.title = 'Opens PDFs and photos in Dura Format from now on';
+  }
   void offer('pdf');
   void showDefaults();
   byId('defaultsGo').onclick = () => void openSettings(() => void showDefaults());

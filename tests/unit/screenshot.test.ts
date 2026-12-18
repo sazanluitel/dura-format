@@ -133,11 +133,23 @@ describe('screenshot shortcut setting', () => {
     expect(comboFromKey(key('KeyA', { metaKey: true }))).toBeNull();
   });
   it('explains the state, including a shortcut taken by another app', () => {
-    const base = { supported: true, enabled: true, running: true, shortcut: 'Alt+A', registered: true };
+    const base = {
+      supported: true,
+      platform: 'windows' as const,
+      enabled: true,
+      running: true,
+      shortcut: 'Alt+A',
+      registered: true,
+    };
     expect(describeShot(base).warn).toBe(false);
     expect(describeShot({ ...base, registered: false })).toMatchObject({ warn: true });
     expect(describeShot({ ...base, registered: false }).text).toContain('WeChat');
     expect(describeShot({ ...base, enabled: false }).text).toMatch(/^Off/);
     expect(describeShot({ ...base, running: false }).warn).toBe(true);
+    expect(describeShot(base).text).toContain('starts with Windows');
+    const linux = describeShot({ ...base, platform: 'linux', shortcut: 'Ctrl+Alt+A' });
+    expect(linux.text).toContain('Ctrl+Alt+A');
+    expect(linux.text).toContain('Settings > Keyboard');
+    expect(linux.text).not.toContain('Windows');
   });
 });

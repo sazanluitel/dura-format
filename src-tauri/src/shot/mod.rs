@@ -1,9 +1,12 @@
-//! Screenshots: the helper captures (helper.rs); the app shows the editor window over the screen, puts the
-//! result on the clipboard, and keeps the shortcut setting. Windows only for now.
+//! Screenshots: on Windows the helper captures (helper.rs); on Linux the desktop's shortcut starts the app,
+//! which captures itself (linux.rs). The app shows the editor window over the screen, puts the result on
+//! the clipboard, and keeps the shortcut setting.
 
 pub mod frame;
 #[cfg(windows)]
 pub mod helper;
+#[cfg(any(target_os = "linux", test))]
+pub mod linux;
 pub mod shortcut;
 #[cfg(windows)]
 mod win;
@@ -39,6 +42,25 @@ where
         }
     }
     None
+}
+
+/// `--screenshot-now` on the command line: the desktop's shortcut asks for a screenshot (Linux).
+pub fn now_arg<I, S>(args: I) -> bool
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    args.into_iter().any(|a| a.as_ref() == "--screenshot-now")
+}
+
+/// Captures the screen and opens the editor over it. Runs off the main thread: the capture may wait for
+/// the desktop, and building a window there could deadlock.
+#[cfg(target_os = "linux")]
+pub fn capture_now(app: &AppHandle) -> Result<(), String> {
+    let shot = linux::capture()?;
+    let payload = frame::page_payload_rgba(shot.width, shot.height, &shot.windows, &shot.rgba)?;
+    *lock(&app.state::<ShotState>().page) = Some(payload);
+    open_editor(app, shot.x, shot.y, shot.width, shot.height)
 }
 
 /// Copies the capture out of the helper's shared memory, tells the helper it may let go, and opens the
@@ -85,7 +107,7 @@ pub fn receive(app: &AppHandle, name: &str) -> Result<(), String> {
     open_editor(app, x, y, w, h)
 }
 
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 fn open_editor(app: &AppHandle, x: i32, y: i32, w: u32, h: u32) -> Result<(), String> {
     // A new capture replaces an editor that is still open.
     for (label, window) in app.webview_windows() {
@@ -116,6 +138,12 @@ fn open_editor(app: &AppHandle, x: i32, y: i32, w: u32, h: u32) -> Result<(), St
     window
         .set_position(tauri::PhysicalPosition::new(x, y))
         .and_then(|_| window.set_size(tauri::PhysicalSize::new(w, h)))
+        .map_err(|e| format!("could not place the screenshot window: {e}"))?;
+    // Linux desktops keep panels above ordinary windows, even always-on-top ones; full screen covers them.
+    // On Wayland, where apps cannot place windows, this also puts it over the whole screen.
+    #[cfg(target_os = "linux")]
+    window
+        .set_fullscreen(true)
         .map_err(|e| format!("could not place the screenshot window: {e}"))?;
     // If the page never shows itself (it failed to load), do not leave a hidden window, and a hidden
     // app, running.
@@ -192,16 +220,22 @@ pub fn shot_copy(window: WebviewWindow, request: tauri::ipc::Request<'_>) -> Res
         header_u32(&request, "x-width")?,
         header_u32(&request, "x-height")?,
     );
-    let dib = frame::dib_from_rgba(w, h, &raw_body(&request)?)?;
+    let rgba = raw_body(&request)?;
     #[cfg(windows)]
     {
+        let dib = frame::dib_from_rgba(w, h, &rgba)?;
         let hwnd = window.hwnd().map_err(|e| e.to_string())?.0;
         clipboard_set_dib(hwnd, &dib)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
     {
-        let _ = (window, dib);
-        Err("Screenshots are only available on Windows for now".into())
+        let _ = window;
+        linux::copy(w, h, &rgba)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let _ = (window, w, h, rgba);
+        Err("Screenshots are not available on this system yet".into())
     }
 }
 
@@ -306,6 +340,8 @@ pub fn take_screenshot_open(state: tauri::State<'_, ShotState>) -> tauri::ipc::R
 #[derive(Serialize)]
 pub struct ShotSettings {
     supported: bool,
+    /// "windows" (a helper listens for the shortcut) or "linux" (the desktop does).
+    platform: &'static str,
     enabled: bool,
     running: bool,
     shortcut: String,
@@ -324,15 +360,31 @@ pub fn shot_settings() -> ShotSettings {
             .map(|(ok, _)| ok);
         ShotSettings {
             supported: true,
+            platform: "windows",
             enabled: win::run_entry().is_some(),
             running,
             shortcut,
             registered,
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        let enabled = linux::gnome::enabled();
+        ShotSettings {
+            supported: linux::gnome::available(),
+            platform: "linux",
+            enabled,
+            running: true,
+            shortcut: linux::gnome::current()
+                .map(|s| s.label())
+                .unwrap_or_else(|| shortcut::DEFAULT.into()),
+            registered: enabled.then_some(true),
+        }
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     ShotSettings {
         supported: false,
+        platform: "other",
         enabled: false,
         running: false,
         shortcut: shortcut::DEFAULT.into(),
@@ -357,10 +409,15 @@ pub fn shot_configure(enabled: bool, shortcut: String) -> Result<ShotSettings, S
         }
         Ok(shot_settings())
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::gnome::set(enabled, &parsed)?;
+        Ok(shot_settings())
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = (enabled, parsed);
-        Err("Screenshots are only available on Windows for now".into())
+        Err("Screenshots are not available on this system yet".into())
     }
 }
 
@@ -379,6 +436,15 @@ pub fn ensure_helper() {
         {
             eprintln!("{err}");
         }
+    }
+    // The shortcut's command names the program file; keep it pointing at this copy after a move or update.
+    #[cfg(target_os = "linux")]
+    if linux::gnome::enabled()
+        && !linux::gnome::command_current()
+        && let Some(s) = linux::gnome::current()
+        && let Err(err) = linux::gnome::set(true, &s)
+    {
+        eprintln!("{err}");
     }
 }
 

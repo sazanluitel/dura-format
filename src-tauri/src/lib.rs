@@ -188,6 +188,16 @@ pub fn run() {
                 let _ = name;
                 return;
             }
+            #[cfg(target_os = "linux")]
+            if shot::now_arg(&args) {
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    if let Err(err) = shot::capture_now(&app) {
+                        eprintln!("screenshot: {err}");
+                    }
+                });
+                return;
+            }
             hand_over(app, file_args(args, Path::new(&cwd)));
         }));
     }
@@ -206,6 +216,7 @@ pub fn run() {
             default_app::pdf_default_status,
             default_app::image_default_status,
             default_app::open_default_apps_settings,
+            default_app::default_apps_how,
             link::open_link,
             folder::folder_images,
             folder::read_folder_image,
@@ -234,6 +245,18 @@ pub fn run() {
                 }
                 #[cfg(not(windows))]
                 let _ = name;
+                return Ok(());
+            }
+            // Started by the desktop's screenshot shortcut (Linux): capture, then open only the editor.
+            #[cfg(target_os = "linux")]
+            if shot::now_arg(std::env::args()) {
+                let app = app.handle().clone();
+                std::thread::spawn(move || {
+                    if let Err(err) = shot::capture_now(&app) {
+                        eprintln!("screenshot: {err}");
+                        app.exit(0);
+                    }
+                });
                 return Ok(());
             }
             // Windows and Linux pass the file on the command line of the first launch. With a file, the

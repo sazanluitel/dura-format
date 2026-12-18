@@ -1,9 +1,11 @@
 import { invoke } from '@tauri-apps/api/core';
 import { byId } from '../ui/dom';
 
-/** The Screenshot row of Settings (desktop app on Windows). The helper itself runs in Rust. */
+/** The Screenshot row of Settings (desktop app). Capturing itself happens in Rust. */
 export interface ShotSettings {
   supported: boolean;
+  /** "windows": a small helper listens for the shortcut. "linux": the desktop's own shortcuts do. */
+  platform: 'windows' | 'linux' | 'other';
   enabled: boolean;
   running: boolean;
   shortcut: string;
@@ -53,6 +55,11 @@ export function describeShot(s: ShotSettings): { text: string; warn: boolean } {
   if (!s.running)
     return { text: 'The screenshot helper is not running. Turn it off and on again.', warn: true };
   if (s.registered === null) return { text: 'Checking the shortcut…', warn: false };
+  if (s.platform === 'linux')
+    return {
+      text: `Press ${s.shortcut} in any app, drag over what you want, then press Enter to copy it. Your desktop listens for the shortcut (Settings > Keyboard), so nothing extra runs in the background.`,
+      warn: false,
+    };
   return {
     text: `Press ${s.shortcut} in any app, drag over what you want, then press Enter to copy it. A small helper starts with Windows to listen for the shortcut.`,
     warn: false,
