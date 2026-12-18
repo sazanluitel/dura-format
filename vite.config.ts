@@ -35,6 +35,10 @@ export default defineConfig({
   build: {
     target: 'es2022',
     sourcemap: true,
+    // The desktop app's screenshot editor is its own small page, so it opens fast.
+    rolldownOptions: {
+      input: { main: 'index.html', screenshot: 'screenshot.html' },
+    },
   },
   test: {
     include: ['tests/unit/**/*.test.ts'],
