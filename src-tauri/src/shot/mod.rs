@@ -269,7 +269,7 @@ pub fn shot_open(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(),
         .filter(|n| !n.is_empty() && n.len() < 200 && !n.contains(['/', '\\']))
         .unwrap_or_else(|| "Screenshot.png".into());
     *lock(&app.state::<ShotState>().open) = Some((name, raw_body(&request)?));
-    crate::show_main_window(&app);
+    crate::reveal_after_open(&app);
     app.emit("open-files", ()).map_err(|e| e.to_string())
 }
 

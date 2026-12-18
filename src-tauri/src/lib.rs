@@ -1,5 +1,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 mod default_app;
 mod folder;
@@ -63,13 +64,49 @@ fn hand_over(app: &AppHandle, files: Vec<PathBuf>) {
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .extend(files);
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.unminimize();
-        let _ = window.set_focus();
-    }
+    reveal_after_open(app);
     // The event only says "look in the queue", so a page that is still loading misses nothing.
     if let Err(err) = app.emit("open-files", ()) {
         eprintln!("could not notify the page about opened files: {err}");
+    }
+}
+
+/// Set while the hidden main window waits for the page to open a handed-over file, so the window first
+/// appears with that file instead of flashing Home.
+#[derive(Default)]
+struct Reveal(AtomicBool);
+
+/// How long the window may stay hidden if the page never says the file is open (it failed or is slow).
+const REVEAL_FALLBACK: std::time::Duration = std::time::Duration::from_secs(4);
+
+/// Shows the main window once the page has opened what was just handed to it (see `main_ready`). A window
+/// already on screen is only brought forward.
+pub(crate) fn reveal_after_open(app: &AppHandle) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    if window.is_visible().unwrap_or(false) {
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+        return;
+    }
+    if app.state::<Reveal>().0.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(REVEAL_FALLBACK);
+        if app.state::<Reveal>().0.swap(false, Ordering::SeqCst) {
+            show_main_window(&app);
+        }
+    });
+}
+
+/// The page has opened the handed-over files (or found none): show the window if it was waiting for that.
+#[tauri::command]
+fn main_ready(app: AppHandle, reveal: State<'_, Reveal>) {
+    if reveal.0.swap(false, Ordering::SeqCst) {
+        show_main_window(&app);
     }
 }
 
@@ -161,9 +198,11 @@ pub fn run() {
         // After fs: restores the files allowed in earlier sessions (only ever ones the user opened).
         .plugin(tauri_plugin_persisted_scope::init())
         .manage(Pending::default())
+        .manage(Reveal::default())
         .manage(shot::ShotState::default())
         .invoke_handler(tauri::generate_handler![
             take_opened_files,
+            main_ready,
             default_app::pdf_default_status,
             default_app::image_default_status,
             default_app::open_default_apps_settings,
@@ -197,13 +236,20 @@ pub fn run() {
                 let _ = name;
                 return Ok(());
             }
-            show_main_window(app.handle());
-            // Windows and Linux pass the file on the command line of the first launch.
+            // Windows and Linux pass the file on the command line of the first launch. With a file, the
+            // window waits for the page to open it, so Home never flashes first.
             #[cfg(any(windows, target_os = "linux"))]
             {
                 let cwd = std::env::current_dir().unwrap_or_default();
-                hand_over(app.handle(), file_args(std::env::args(), &cwd));
+                let files = file_args(std::env::args(), &cwd);
+                if files.is_empty() {
+                    show_main_window(app.handle());
+                } else {
+                    hand_over(app.handle(), files);
+                }
             }
+            #[cfg(not(any(windows, target_os = "linux")))]
+            show_main_window(app.handle());
             let _ = app;
             Ok(())
         })

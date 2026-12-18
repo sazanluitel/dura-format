@@ -122,7 +122,11 @@ async function saveMany(count: number): Promise<FileSink | null> {
  * The app receives PDFs from the system (Open with, double-click, a second launch) through the Rust side,
  * which queues them; this takes the queue now and whenever Rust says there is more.
  */
-function onExternalOpen(cb: (files: OpenedFile[]) => void): void {
+/** Resolves after the next paint, so what was just opened is on screen. */
+const painted = () =>
+  new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
+function onExternalOpen(cb: (files: OpenedFile[]) => void | Promise<void>): void {
   let busy = Promise.resolve();
   const take = () => {
     busy = busy.then(async () => {
@@ -132,11 +136,16 @@ function onExternalOpen(cb: (files: OpenedFile[]) => void): void {
         // A screenshot sent here with "Open in Dura Format" comes the same way.
         const shot = parseOpenedShot(await invoke<ArrayBuffer>('take_screenshot_open'));
         if (shot) files.push(shot);
-        if (files.length) cb(files);
+        if (files.length) {
+          await cb(files);
+          await painted();
+        }
       } catch (err) {
         console.error('Could not open the file the system handed over', err);
         toast('Could not open this file');
       }
+      // A window kept hidden for this file appears only now, with the file instead of Home.
+      await invoke('main_ready').catch((err: unknown) => console.error('Could not show the window', err));
     });
   };
   // Listen first, then take what is already queued, so nothing sent in between is missed.

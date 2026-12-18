@@ -43,9 +43,9 @@ export interface Platform {
   openFiles(): Promise<PickedFile[]>;
   /**
    * PDFs and images opened by the operating system ("Open with", double-click); several PDFs at once open
-   * as one document.
+   * as one document. The callback's promise settles once they are open.
    */
-  onExternalOpen(cb: (files: OpenedFile[]) => void): void;
+  onExternalOpen(cb: (files: OpenedFile[]) => void | Promise<void>): void;
   /**
    * Saves one new file; the original PDF is never overwritten. The type follows the name's extension.
    * Resolves the name it was saved under (the user may change it), or null if the user cancelled.
