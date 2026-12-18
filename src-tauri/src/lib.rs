@@ -4,6 +4,7 @@ use std::sync::Mutex;
 mod default_app;
 mod folder;
 mod link;
+pub mod shot;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_fs::FsExt;
@@ -86,7 +87,7 @@ fn fit_size(work_w: f64, work_h: f64) -> (f64, f64) {
 
 /// Sizes the main window for the screen it opens on, centres it in the work area and shows it. The window
 /// starts hidden (tauri.conf.json), so it never flashes at the wrong size.
-fn show_main_window(app: &AppHandle) {
+pub(crate) fn show_main_window(app: &AppHandle) {
     let Some(window) = app.get_webview_window("main") else {
         return;
     };
@@ -134,6 +135,14 @@ pub fn run() {
     #[cfg(desktop)]
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
+            if let Some(name) = shot::screenshot_arg(&args) {
+                #[cfg(windows)]
+                if let Err(err) = shot::receive(app, &name) {
+                    eprintln!("screenshot: {err}");
+                }
+                let _ = name;
+                return;
+            }
             hand_over(app, file_args(args, Path::new(&cwd)));
         }));
     }
@@ -144,6 +153,7 @@ pub fn run() {
         // After fs: restores the files allowed in earlier sessions (only ever ones the user opened).
         .plugin(tauri_plugin_persisted_scope::init())
         .manage(Pending::default())
+        .manage(shot::ShotState::default())
         .invoke_handler(tauri::generate_handler![
             take_opened_files,
             default_app::pdf_default_status,
@@ -151,9 +161,28 @@ pub fn run() {
             default_app::open_default_apps_settings,
             link::open_link,
             folder::folder_images,
-            folder::read_folder_image
+            folder::read_folder_image,
+            shot::shot_take,
+            shot::shot_show,
+            shot::shot_close,
+            shot::shot_copy,
+            shot::shot_open,
+            shot::take_screenshot_open,
+            shot::shot_settings,
+            shot::shot_configure
         ])
         .setup(|app| {
+            shot::ensure_helper();
+            // Started by the screenshot helper: open only the editor; the main window stays hidden.
+            if let Some(name) = shot::screenshot_arg(std::env::args()) {
+                #[cfg(windows)]
+                if let Err(err) = shot::receive(app.handle(), &name) {
+                    eprintln!("screenshot: {err}");
+                    app.handle().exit(0);
+                }
+                let _ = name;
+                return Ok(());
+            }
             show_main_window(app.handle());
             // Windows and Linux pass the file on the command line of the first launch.
             #[cfg(any(windows, target_os = "linux"))]

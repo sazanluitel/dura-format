@@ -56,6 +56,9 @@
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
+  ; The screenshot helper's start-up entry (the app adds it when the shortcut is turned on). The
+  ; installer already closed the helper, which is this same program.
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Dura Format Screenshot"
   DeleteRegValue SHCTX "Software\Classes\.pdf\OpenWithProgids" "${DURA_PROGID}"
   DeleteRegKey SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe"
   !insertmacro DURA_FOR_IMAGE_TYPES DURA_UNOFFER_IMAGE

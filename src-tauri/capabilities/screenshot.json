@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "screenshot",
+  "description": "The screenshot editor window: it may save the finished picture where the user chooses in the Save dialog.",
+  "windows": ["shot-*"],
+  "permissions": ["core:default", "dialog:allow-save", "fs:allow-write-file"]
+}
