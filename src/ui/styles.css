@@ -2909,3 +2909,28 @@ body[data-mode='pdf'] #pnl-tools #tMarkup {
 #bBackImg {
   margin-right: 4px;
 }
+
+.shotset .shoton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.shotset .shotkey {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink2);
+}
+.shotset #shotKey {
+  min-width: 96px;
+  font-family: inherit;
+  font-weight: 600;
+}
+.shotset #shotKey.rec {
+  outline: 2px solid var(--acc);
+}
+.shotset p.warn {
+  color: var(--red);
+}

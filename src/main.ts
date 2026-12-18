@@ -71,3 +71,4 @@ initUnsavedTracking();
 platform.onExternalOpen((files) => void openAny(files.map(pickedFrom)));
 registerServiceWorker();
 if (isTauri()) void import('./platform/defaultApp').then((m) => m.offerDefaultApps());
+if (isTauri()) void import('./platform/screenshot').then((m) => m.initScreenshotSettings());

@@ -7,6 +7,7 @@ import { IMAGE_EXTENSIONS } from '../imageview/format';
 import { printPdf, readHandle } from './web';
 import { toast } from '../ui/dom';
 import { basename, dirname, freeName, join, samePath, withExtension } from './paths';
+import { parseOpenedShot } from './screenshot';
 
 const PDF_FILTER: DialogFilter = { name: 'PDF', extensions: ['pdf'] };
 // For the library and Images to PDF, which take the formats the canvas can re-encode.
@@ -127,7 +128,11 @@ function onExternalOpen(cb: (files: OpenedFile[]) => void): void {
     busy = busy.then(async () => {
       try {
         const paths = await invoke<string[]>('take_opened_files');
-        if (paths.length) cb(await readPaths(paths));
+        const files = paths.length ? await readPaths(paths) : [];
+        // A screenshot sent here with "Open in Dura Format" comes the same way.
+        const shot = parseOpenedShot(await invoke<ArrayBuffer>('take_screenshot_open'));
+        if (shot) files.push(shot);
+        if (files.length) cb(files);
       } catch (err) {
         console.error('Could not open the file the system handed over', err);
         toast('Could not open this file');

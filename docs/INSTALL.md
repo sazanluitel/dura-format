@@ -32,6 +32,18 @@ window.
 
 Run the newer setup file. It finds the installed copy and updates it. Your image library is kept.
 
+## Screenshots (Alt+A)
+
+1. Open Dura Format > **Settings** > **Screenshot** and tick **Take screenshots with a shortcut**.
+2. Press **Alt+A** in any app. The screen freezes: click a window, or drag over any part.
+3. Draw on it if you like (box, circle, arrow, pen, highlighter, text, mosaic to hide private parts),
+   then press **Enter** to copy it. Paste it anywhere with Ctrl+V; it is also in Windows' Win+V history.
+   Use the toolbar to save it as a PNG or open it in Dura Format instead. **Esc** cancels.
+
+A small helper starts with Windows to listen for the shortcut; it has no window and uses very little
+memory. Untick the setting to stop it. **WeChat also uses Alt+A**: if WeChat is running, Settings says
+the shortcut is taken; click the shortcut and press another, such as Ctrl+Alt+A.
+
 ## Uninstall
 
 Settings > Apps > Installed apps > **Dura Format** > Uninstall. This also removes it from Default apps;
