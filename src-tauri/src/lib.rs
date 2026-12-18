@@ -136,10 +136,18 @@ pub fn run() {
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
             if let Some(name) = shot::screenshot_arg(&args) {
+                // Building a window inside this handler deadlocks on Windows (WebView2), which would freeze
+                // the app for every later launch; so the editor is opened from another thread.
                 #[cfg(windows)]
-                if let Err(err) = shot::receive(app, &name) {
-                    eprintln!("screenshot: {err}");
+                {
+                    let app = app.clone();
+                    std::thread::spawn(move || {
+                        if let Err(err) = shot::receive(&app, &name) {
+                            eprintln!("screenshot: {err}");
+                        }
+                    });
                 }
+                #[cfg(not(windows))]
                 let _ = name;
                 return;
             }
@@ -176,10 +184,16 @@ pub fn run() {
             // Started by the screenshot helper: open only the editor; the main window stays hidden.
             if let Some(name) = shot::screenshot_arg(std::env::args()) {
                 #[cfg(windows)]
-                if let Err(err) = shot::receive(app.handle(), &name) {
-                    eprintln!("screenshot: {err}");
-                    app.handle().exit(0);
+                {
+                    let app = app.handle().clone();
+                    std::thread::spawn(move || {
+                        if let Err(err) = shot::receive(&app, &name) {
+                            eprintln!("screenshot: {err}");
+                            app.exit(0);
+                        }
+                    });
                 }
+                #[cfg(not(windows))]
                 let _ = name;
                 return Ok(());
             }
