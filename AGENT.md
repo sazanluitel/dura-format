@@ -308,6 +308,13 @@ Only when the user asks (rule 11). Built in Docker inside WSL (the WSL Ubuntu ha
 4. Output: `src-tauri/target/release/bundle/deb/Dura Format_<version>_amd64.deb` inside the container; copy it out (`/src/out`, which is `~/dura-build/src/out` in WSL) and to `src-tauri/target/release/bundle/deb/` in the Windows project folder (next to the `.exe`, ignored by git) for the user.
 5. Installing on the user's machine: `sudo apt install ./Dura\ Format_<version>_amd64.deb` (apt also installs the dependencies).
 
+## 7.3 Releases on GitHub (CI/CD)
+
+- `.github/workflows/release.yml`: every push to `main` (not docs or `*.md` alone) runs the checks of `ci.yml`, builds the NSIS `.exe` on `windows-latest` and the `.deb` on `ubuntu-22.04`, and publishes a GitHub release `vX.Y.Z` with both, fixed-name copies for `releases/latest/download/…` (`DuraFormat_x64-setup.exe`, `dura-format_amd64.deb`) and `SHA256SUMS`. Nothing is published unless the checks and both builds pass.
+- Versions come from the git tags: each push releases the next patch after the latest tag (`scripts/release/version.mjs next`); the version is written into `package.json`/`Cargo.toml` only inside the build, never committed. For a minor or major step, raise `package.json` and `Cargo.toml` by hand and push, or run Release from the Actions tab with a bump. Pushing a tag `vX.Y.Z` releases exactly that version. `dry_run` builds without publishing.
+- `ci.yml` runs on pull requests and other branches (and is called by `release.yml`); its clippy job runs on Linux and Windows.
+- Local builds (7.1, 7.2) are still only on the user's request.
+
 ## 8. Plan
 
 ### Target stack

@@ -1,56 +1,157 @@
 name: Release
 
-# Builds the installers for every platform and attaches them to a draft GitHub release.
-# Start it by pushing a version tag (git tag v0.2.0 && git push origin v0.2.0) or from the Actions tab.
+# Every push to main builds the Windows installer (.exe) and the Linux package (.deb) and publishes them as a
+# GitHub release, once the checks in ci.yml pass.
+#
+# Versions: the git tags vX.Y.Z record what was released. Each push releases the next patch after the latest
+# tag (0.2.0, 0.2.1, ...). For a minor or major step, raise the version in package.json (and Cargo.toml) and
+# push; or run this workflow from the Actions tab with a bump. dry_run builds without publishing.
+# Pushing a tag vX.Y.Z by hand releases exactly that version.
 on:
   push:
+    branches: [main]
     tags: ['v*']
+    # Documentation alone is not a new version.
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Version step
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+      dry_run:
+        description: Build only; do not tag or publish
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
+
+# One release at a time, so two quick pushes cannot claim the same version.
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
-  installers:
+  plan:
+    name: Plan version
+    runs-on: ubuntu-22.04
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # tags, for the version
+      - id: plan
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            version="${GITHUB_REF_NAME#v}"
+            node -e 'const v=process.argv[1]; if(!/^\d+\.\d+\.\d+$/.test(v)){console.error(`tag v${v} is not vX.Y.Z`);process.exit(1)}' "$version"
+          else
+            version=$(node scripts/release/version.mjs next "$BUMP")
+            if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+              echo "::error::tag v$version already exists"; exit 1
+            fi
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### Dura Format v$version" >> "$GITHUB_STEP_SUMMARY"
+
+  test:
+    name: Checks
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: Build ${{ matrix.name }}
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
         include:
-          - platform: windows-latest # .msi and setup .exe
-            args: ''
-          - platform: macos-latest # Apple silicon .dmg
-            args: '--target aarch64-apple-darwin'
-          - platform: macos-latest # Intel .dmg
-            args: '--target x86_64-apple-darwin'
-          - platform: ubuntu-22.04 # .deb, .rpm and .AppImage
-            args: ''
-    runs-on: ${{ matrix.platform }}
+          - name: Windows .exe
+            os: windows-latest
+            bundle: nsis # NSIS only: the MSI lacks the Default apps registration in installer/hooks.nsh
+          - name: Linux .deb
+            os: ubuntu-22.04 # glibc 2.35: installs on Ubuntu 22.04+, Zorin 17 and 18
+            bundle: deb
+    runs-on: ${{ matrix.os }}
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@v7
       - name: Linux libraries for Tauri
-        if: matrix.platform == 'ubuntu-22.04'
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf xdg-utils
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev libxcb1-dev
       - uses: actions/setup-node@v6
         with:
           node-version: lts/*
           cache: npm
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: './src-tauri -> target'
       - run: npm ci
-      # tauri.conf.json runs `npm run build` (typecheck + web build) before bundling.
-      - uses: tauri-apps/tauri-action@v1
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # Only in this build; the version is not committed back (the tag records it).
+      - name: Set version
+        run: node scripts/release/version.mjs set "$VERSION"
+        shell: bash
+      # tauri.conf.json runs `npm run build` (typecheck + web build) first.
+      - run: npx tauri build --bundles ${{ matrix.bundle }}
+      - name: Collect
+        shell: bash
+        run: |
+          mkdir -p out
+          if [ "${{ matrix.bundle }}" = nsis ]; then
+            src="src-tauri/target/release/bundle/nsis/Dura Format_${VERSION}_x64-setup.exe"
+            name="DuraFormat_${VERSION}_x64-setup.exe"
+            latest="DuraFormat_x64-setup.exe"
+          else
+            src="src-tauri/target/release/bundle/deb/Dura Format_${VERSION}_amd64.deb"
+            name="dura-format_${VERSION}_amd64.deb"
+            latest="dura-format_amd64.deb"
+            dpkg-deb --info "$src"
+          fi
+          if [ ! -f "$src" ]; then echo "::error::no installer at $src"; ls -R src-tauri/target/release/bundle; exit 1; fi
+          cp "$src" "out/$name"
+          # Fixed name too, so https://github.com/<owner>/<repo>/releases/latest/download/<name> is always the newest.
+          cp "$src" "out/$latest"
+      - uses: actions/upload-artifact@v4
         with:
-          tagName: v__VERSION__
-          releaseName: Dura Format v__VERSION__
-          releaseBody: Installers for Windows, macOS and Linux. They are not code-signed yet, so Windows SmartScreen and macOS Gatekeeper warn on first start.
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
+          name: ${{ matrix.bundle }}
+          path: out/*
+          if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: [plan, test, build]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        working-directory: out
+        run: sha256sum * | tee SHA256SUMS
+      # Creates the tag vX.Y.Z on the commit that was built (a pushed tag is used as it is). Tags made with
+      # GITHUB_TOKEN start no other workflow, so this does not trigger a second release.
+      - name: Create release
+        run: |
+          gh release create "v$VERSION" out/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Dura Format v$VERSION" \
+            --generate-notes \
+            --notes "Windows: run DuraFormat_${VERSION}_x64-setup.exe (not code-signed yet: SmartScreen warns, choose More info > Run anyway). Linux (Ubuntu 22.04+, Zorin 17/18): sudo apt install ./dura-format_${VERSION}_amd64.deb"

@@ -8,6 +8,7 @@
     "tests/fixtures/*.d.mts",
     "scripts/*.d.mts",
     "scripts/pwa/*.d.mts",
+    "scripts/release/*.d.mts",
     "vite.config.ts",
     "playwright.config.ts"
   ]
