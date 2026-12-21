@@ -20,7 +20,9 @@ export default defineConfig({
   ],
   // Pre-bundle up front; otherwise the dev server reloads the page the first time a PDF is opened or saved.
   optimizeDeps: {
-    include: ['pdfjs-dist', 'pdf-lib'],
+    // qpdf is imported only inside a worker, which the dev server's start-up scan does not follow; found later,
+    // it is bundled then and the page reloads mid-use (on CI, where nothing is cached, mid-test).
+    include: ['pdfjs-dist', 'pdf-lib', '@neslinesli93/qpdf-wasm'],
   },
   // ES module workers can load the image codecs on demand (code splitting).
   worker: { format: 'es' },
