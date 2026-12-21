@@ -8,6 +8,7 @@ import { printPdf, readHandle } from './web';
 import { toast } from '../ui/dom';
 import { basename, dirname, freeName, join, samePath, withExtension } from './paths';
 import { parseOpenedShot } from './screenshot';
+import { painted } from './paint';
 
 const PDF_FILTER: DialogFilter = { name: 'PDF', extensions: ['pdf'] };
 // For the library and Images to PDF, which take the formats the canvas can re-encode.
@@ -122,10 +123,6 @@ async function saveMany(count: number): Promise<FileSink | null> {
  * The app receives PDFs from the system (Open with, double-click, a second launch) through the Rust side,
  * which queues them; this takes the queue now and whenever Rust says there is more.
  */
-/** Resolves after the next paint, so what was just opened is on screen. */
-const painted = () =>
-  new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
-
 function onExternalOpen(cb: (files: OpenedFile[]) => void | Promise<void>): void {
   let busy = Promise.resolve();
   const take = () => {

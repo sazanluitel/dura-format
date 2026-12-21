@@ -96,10 +96,42 @@ pub(crate) fn reveal_after_open(app: &AppHandle) {
     let app = app.clone();
     std::thread::spawn(move || {
         std::thread::sleep(REVEAL_FALLBACK);
-        if app.state::<Reveal>().0.swap(false, Ordering::SeqCst) {
-            show_main_window(&app);
+        // On the main thread, like main_ready and the editor's close, so the window is never seen as neither
+        // shown nor waiting to be (which would end the app).
+        let main = app.clone();
+        let shown = app.run_on_main_thread(move || {
+            if main.state::<Reveal>().0.swap(false, Ordering::SeqCst) {
+                show_main_window(&main);
+            }
+        });
+        if let Err(err) = shown {
+            eprintln!("could not show the window: {err}");
         }
     });
+}
+
+/// The main window is on screen, or about to be (a handed-over file is opening in it).
+pub(crate) fn main_wanted(app: &AppHandle) -> bool {
+    app.state::<Reveal>().0.load(Ordering::SeqCst)
+        || app
+            .get_webview_window("main")
+            .is_some_and(|w| w.is_visible().unwrap_or(false))
+}
+
+/// A second launch without a file (the app menu, a desktop icon): show the window the app already has. It may
+/// be hidden, when the app was running only for a screenshot.
+fn bring_forward(app: &AppHandle) {
+    if app.state::<Reveal>().0.load(Ordering::SeqCst) {
+        return;
+    }
+    match app.get_webview_window("main") {
+        Some(window) if window.is_visible().unwrap_or(false) => {
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+        }
+        Some(_) => show_main_window(app),
+        None => {}
+    }
 }
 
 /// The page has opened the handed-over files (or found none): show the window if it was waiting for that.
@@ -198,11 +230,23 @@ pub fn run() {
                 });
                 return;
             }
-            hand_over(app, file_args(args, Path::new(&cwd)));
+            let files = file_args(args, Path::new(&cwd));
+            if files.is_empty() {
+                bring_forward(app);
+            } else {
+                hand_over(app, files);
+            }
         }));
     }
 
     let app = builder
+        // However an editor closes (its buttons, Alt+F4, the window manager), the app ends if nothing else is
+        // open; otherwise a hidden app would keep running and take every later launch.
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::Destroyed) {
+                shot::editor_closed(window.app_handle(), window.label());
+            }
+        })
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         // After fs: restores the files allowed in earlier sessions (only ever ones the user opened).

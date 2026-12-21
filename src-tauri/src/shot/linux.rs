@@ -523,15 +523,22 @@ pub fn copy(width: u32, height: u32, rgba: &[u8]) -> Result<(), String> {
         .process_group(0)
         .spawn()
         .map_err(|e| format!("could not copy: {e}"))?;
-    let mut stdin = child.stdin.take().ok_or("could not copy")?;
+    let (stdin, stdout) = (child.stdin.take(), child.stdout.take());
+    // It lives until something else is copied, which may be after this app has moved on: reap it from a
+    // thread so it does not stay behind as a zombie while the app keeps running.
+    std::thread::spawn(move || {
+        if let Err(e) = child.wait() {
+            eprintln!("could not wait for the clipboard process: {e}");
+        }
+    });
+    let mut stdin = stdin.ok_or("could not copy")?;
     stdin
         .write_all(&clip_header(width, height))
         .and_then(|_| stdin.write_all(rgba))
         .map_err(|e| format!("could not copy: {e}"))?;
     drop(stdin);
     let mut line = String::new();
-    let stdout = child.stdout.take().ok_or("could not copy")?;
-    std::io::BufReader::new(stdout)
+    std::io::BufReader::new(stdout.ok_or("could not copy")?)
         .read_line(&mut line)
         .map_err(|e| format!("could not copy: {e}"))?;
     match line.trim() {

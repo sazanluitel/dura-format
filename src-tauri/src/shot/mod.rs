@@ -12,6 +12,7 @@ pub mod shortcut;
 mod win;
 
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
@@ -109,12 +110,6 @@ pub fn receive(app: &AppHandle, name: &str) -> Result<(), String> {
 
 #[cfg(any(windows, target_os = "linux"))]
 fn open_editor(app: &AppHandle, x: i32, y: i32, w: u32, h: u32) -> Result<(), String> {
-    // A new capture replaces an editor that is still open.
-    for (label, window) in app.webview_windows() {
-        if label.starts_with("shot-") {
-            let _ = window.destroy();
-        }
-    }
     let n = {
         let state = app.state::<ShotState>();
         let mut c = lock(&state.count);
@@ -135,6 +130,13 @@ fn open_editor(app: &AppHandle, x: i32, y: i32, w: u32, h: u32) -> Result<(), St
     .visible(false)
     .build()
     .map_err(|e| format!("could not open the screenshot window: {e}"))?;
+    // A new capture replaces an editor that is still open. Only now, so the app never sees a moment with no
+    // editor and ends.
+    for (label, old) in app.webview_windows() {
+        if label.starts_with("shot-") && label != window.label() {
+            let _ = old.destroy();
+        }
+    }
     window
         .set_position(tauri::PhysicalPosition::new(x, y))
         .and_then(|_| window.set_size(tauri::PhysicalSize::new(w, h)))
@@ -155,10 +157,27 @@ fn open_editor(app: &AppHandle, x: i32, y: i32, w: u32, h: u32) -> Result<(), St
             && !w.is_visible().unwrap_or(true)
         {
             eprintln!("the screenshot editor did not start; closing it");
-            close_editor(&app, &w);
+            let _ = w.destroy();
         }
     });
     Ok(())
+}
+
+static EXITING: AtomicBool = AtomicBool::new(false);
+
+/// A window was destroyed. When it was the last editor and the main window is neither shown nor about to be,
+/// the app was running only for screenshots: end it.
+pub fn editor_closed(app: &AppHandle, label: &str) {
+    if !label.starts_with("shot-") || EXITING.load(Ordering::SeqCst) {
+        return;
+    }
+    let other_editor = app
+        .webview_windows()
+        .keys()
+        .any(|l| l.starts_with("shot-") && l != label);
+    if !other_editor && !crate::main_wanted(app) && !EXITING.swap(true, Ordering::SeqCst) {
+        app.exit(0);
+    }
 }
 
 /// The capture for the editor page (see frame::page_payload); taken once.
@@ -178,23 +197,11 @@ pub fn shot_show(window: WebviewWindow) -> Result<(), String> {
     Ok(())
 }
 
-/// Closes the editor; if the app was started only for this screenshot, it ends too.
+/// Closes the editor; if the app was started only for this screenshot, it ends too (see `editor_closed`).
 #[tauri::command]
-pub fn shot_close(app: AppHandle, window: WebviewWindow) {
-    close_editor(&app, &window);
-}
-
-fn close_editor(app: &AppHandle, window: &WebviewWindow) {
-    let _ = window.destroy();
-    let main_shown = app
-        .get_webview_window("main")
-        .is_some_and(|w| w.is_visible().unwrap_or(false));
-    let other_editor = app
-        .webview_windows()
-        .keys()
-        .any(|l| l.starts_with("shot-") && l != window.label());
-    if !main_shown && !other_editor {
-        app.exit(0);
+pub fn shot_close(window: WebviewWindow) {
+    if let Err(err) = window.destroy() {
+        eprintln!("could not close the screenshot window: {err}");
     }
 }
 
