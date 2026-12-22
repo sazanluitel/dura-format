@@ -193,7 +193,7 @@ interface LaunchQueue {
  * The installed PWA receives PDFs and images from "Open with" and double-clicks through the launch queue
  * (Chrome and Edge; other browsers have no file handling, and the app is opened from its own Open button).
  */
-function onExternalOpen(cb: (files: OpenedFile[]) => void | Promise<void>): void {
+function onExternalOpen(cb: (files: OpenedFile[], alone: boolean) => void | Promise<void>): void {
   const queue = (window as Window & { launchQueue?: LaunchQueue }).launchQueue;
   if (!queue) return;
   queue.setConsumer((params) => {
@@ -201,8 +201,9 @@ function onExternalOpen(cb: (files: OpenedFile[]) => void | Promise<void>): void
       (h): h is FileSystemFileHandle => h.kind === 'file' && (isPdfName(h.name) || isImageName(h.name)),
     );
     if (!handles.length) return;
+    // A browser window is not the app's to close, so the files never count as opened alone.
     Promise.all(handles.map(async (h) => readFile(await h.getFile(), { handle: h }))).then(
-      cb,
+      (files) => cb(files, false),
       (err: unknown) => {
         console.error('Could not read the file the system opened', err);
         toast('Could not open this file');

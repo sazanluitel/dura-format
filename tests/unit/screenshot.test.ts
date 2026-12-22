@@ -140,6 +140,7 @@ describe('screenshot shortcut setting', () => {
       running: true,
       shortcut: 'Alt+A',
       registered: true,
+      manual: null,
     };
     expect(describeShot(base).warn).toBe(false);
     expect(describeShot({ ...base, registered: false })).toMatchObject({ warn: true });
@@ -149,7 +150,14 @@ describe('screenshot shortcut setting', () => {
     expect(describeShot(base).text).toContain('starts with Windows');
     const linux = describeShot({ ...base, platform: 'linux', shortcut: 'Ctrl+Alt+A' });
     expect(linux.text).toContain('Ctrl+Alt+A');
-    expect(linux.text).toContain('Settings > Keyboard');
+    expect(linux.text).toContain('keyboard settings');
+    const manual = describeShot({
+      ...base,
+      platform: 'linux',
+      manual: '/usr/bin/dura-format --screenshot-now',
+    });
+    expect(manual.text).toContain('runs this command');
+    expect(manual.warn).toBe(false);
     expect(linux.text).not.toContain('Windows');
   });
 });

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import { byId } from '../ui/dom';
+import { byId, toast } from '../ui/dom';
 
 /** The Screenshot row of Settings (desktop app). Capturing itself happens in Rust. */
 export interface ShotSettings {
@@ -11,6 +11,8 @@ export interface ShotSettings {
   shortcut: string;
   /** null until the helper has tried this shortcut. */
   registered: boolean | null;
+  /** Linux desktops the app cannot add the shortcut to (KDE, Sway, ...): the command to add there. */
+  manual: string | null;
 }
 
 /** A finished screenshot handed to the main window: u16 name length, UTF-8 name, PNG bytes. */
@@ -45,6 +47,11 @@ export function comboFromKey(e: KeyLike): string | null {
 }
 
 export function describeShot(s: ShotSettings): { text: string; warn: boolean } {
+  if (s.manual)
+    return {
+      text: `To take screenshots from any app, add a keyboard shortcut (such as ${s.shortcut}) in your desktop's keyboard settings that runs this command:`,
+      warn: false,
+    };
   if (!s.enabled)
     return { text: `Off. Turn it on to take screenshots with ${s.shortcut} from any app.`, warn: false };
   if (s.registered === false)
@@ -57,7 +64,7 @@ export function describeShot(s: ShotSettings): { text: string; warn: boolean } {
   if (s.registered === null) return { text: 'Checking the shortcut…', warn: false };
   if (s.platform === 'linux')
     return {
-      text: `Press ${s.shortcut} in any app, drag over what you want, then press Enter to copy it. Your desktop listens for the shortcut (Settings > Keyboard), so nothing extra runs in the background.`,
+      text: `Press ${s.shortcut} in any app, drag over what you want, then press Enter to copy it. Your desktop listens for the shortcut (its keyboard settings), so nothing extra runs in the background.`,
       warn: false,
     };
   return {
@@ -67,6 +74,11 @@ export function describeShot(s: ShotSettings): { text: string; warn: boolean } {
 }
 
 function show(s: ShotSettings): void {
+  const manual = !!s.manual;
+  byId('shotOn').closest('label')!.hidden = manual;
+  byId('shotKey').closest('div')!.hidden = manual;
+  byId('shotMan').hidden = !manual;
+  byId('shotCmd').textContent = s.manual ?? '';
   byId<HTMLInputElement>('shotOn').checked = s.enabled;
   const key = byId<HTMLButtonElement>('shotKey');
   key.textContent = s.shortcut;
@@ -142,4 +154,15 @@ export async function initScreenshotSettings(): Promise<void> {
   };
   const key = byId<HTMLButtonElement>('shotKey');
   key.onclick = () => recordKey(key);
+  byId('shotCopyCmd').onclick = () => {
+    const cmd = current?.manual;
+    if (!cmd) return;
+    navigator.clipboard.writeText(cmd).then(
+      () => toast('Command copied'),
+      (err: unknown) => {
+        console.error('Could not copy the command', err);
+        toast('Could not copy; select the command and copy it');
+      },
+    );
+  };
 }

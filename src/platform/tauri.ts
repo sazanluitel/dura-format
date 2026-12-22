@@ -123,7 +123,7 @@ async function saveMany(count: number): Promise<FileSink | null> {
  * The app receives PDFs from the system (Open with, double-click, a second launch) through the Rust side,
  * which queues them; this takes the queue now and whenever Rust says there is more.
  */
-function onExternalOpen(cb: (files: OpenedFile[]) => void | Promise<void>): void {
+function onExternalOpen(cb: (files: OpenedFile[], alone: boolean) => void | Promise<void>): void {
   let busy = Promise.resolve();
   const take = () => {
     busy = busy.then(async () => {
@@ -134,7 +134,10 @@ function onExternalOpen(cb: (files: OpenedFile[]) => void | Promise<void>): void
         const shot = parseOpenedShot(await invoke<ArrayBuffer>('take_screenshot_open'));
         if (shot) files.push({ ...shot, created: true });
         if (files.length) {
-          await cb(files);
+          // The window is still hidden, waiting for these files: the app was started to show them. A
+          // screenshot is never saved yet, so closing it must not end the app with it.
+          const alone = !shot && (await invoke<boolean>('main_waiting'));
+          await cb(files, alone);
           await painted();
         }
       } catch (err) {
@@ -173,5 +176,6 @@ export function createTauriPlatform(): Platform {
     openLink: (url) => invoke<void>('open_link', { url }),
     // Same as the browser: the webview's own PDF viewer prints from an off-screen frame.
     printPdf,
+    closeApp: () => invoke<void>('close_main'),
   };
 }

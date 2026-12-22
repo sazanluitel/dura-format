@@ -1,8 +1,8 @@
-//! Linux screenshots. GNOME's own custom keyboard shortcut starts `dura-format --screenshot-now`, so nothing
-//! runs in the background. The app captures the screen (X11 directly; Wayland through the desktop's
-//! screenshot portal, which may ask the user once) and opens the editor. On Linux a copied picture lives only
-//! as long as the program that copied it, so a small `--clip-serve` process keeps it until something else is
-//! copied.
+//! Linux screenshots. The desktop's own keyboard shortcut starts `dura-format --screenshot-now`, so nothing
+//! runs in the background: the app writes it into GNOME's, Cinnamon's, MATE's or XFCE's shortcut settings, and
+//! on other desktops the user adds that command. The app captures the screen (X11 directly; Wayland through
+//! the desktop's screenshot portal) and opens the editor. On Linux a copied picture lives only as long as the
+//! program that copied it, so a small `--clip-serve` process keeps it until something else is copied.
 #![cfg_attr(not(target_os = "linux"), allow(dead_code))]
 
 use std::path::PathBuf;
@@ -115,6 +115,80 @@ fn read_clip(bytes: &[u8]) -> Result<(u32, u32, &[u8]), String> {
         return Err("the picture size does not match its pixels".into());
     }
     Ok((width, height, &bytes[8..]))
+}
+
+/// The app id the screenshot portal gives a program that is not sandboxed, read from its systemd unit the
+/// way xdg-desktop-portal reads it: `app[-<launcher>]-<id>-<random>.scope` or
+/// `app[-<launcher>]-<id>[@<random>].service`. GNOME's shortcut starts the app in
+/// `app-gnome-dura\x2dformat-1234.scope`, which is `dura-format`.
+fn app_id_from_unit(unit: &str) -> Option<String> {
+    let rest = unit.strip_prefix("app-")?;
+    let body = rest.strip_suffix(".scope").or_else(|| rest.strip_suffix(".service"))?;
+    let alnum = |s: &str| s.bytes().all(|b| b.is_ascii_alphanumeric());
+    // With the launcher taken off first, as the portal tries it first.
+    let bodies: Vec<&str> = body
+        .split_once('-')
+        .filter(|(launcher, _)| !launcher.is_empty() && alnum(launcher))
+        .map(|(_, rest)| rest)
+        .into_iter()
+        .chain([body])
+        .collect();
+    let escaped = bodies
+        .iter()
+        .find_map(|b| {
+            b.rsplit_once('-')
+                .filter(|(id, random)| !id.is_empty() && alnum(random))
+                .map(|(id, _)| id)
+        })
+        .or_else(|| {
+            bodies.iter().find_map(|b| {
+                let id = b
+                    .split_once('@')
+                    .filter(|(_, random)| alnum(random))
+                    .map_or(*b, |(id, _)| id);
+                (!id.is_empty()).then_some(id)
+            })
+        })?;
+    unescape_unit(escaped)
+}
+
+/// systemd escapes characters in unit names as `\xNN`.
+fn unescape_unit(s: &str) -> Option<String> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'\\' && b.get(i + 1) == Some(&b'x') {
+            let hex = std::str::from_utf8(b.get(i + 2..i + 4)?).ok()?;
+            out.push(u8::from_str_radix(hex, 16).ok()?);
+            i += 4;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
+/// The ids the screenshot portal may know this app by: from the systemd unit it runs in, and the program's
+/// name, which is what GNOME's shortcut names that unit after.
+fn portal_app_ids() -> Vec<String> {
+    let mut ids: Vec<String> = std::fs::read_to_string("/proc/self/cgroup")
+        .ok()
+        .and_then(|cg| {
+            cg.lines()
+                .find_map(|l| l.rsplit('/').next().and_then(app_id_from_unit))
+        })
+        .into_iter()
+        .collect();
+    if let Some(name) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        && !ids.contains(&name)
+    {
+        ids.push(name);
+    }
+    ids
 }
 
 /// Which way to capture: Wayland only allows the portal; under X11 the screen is read directly.
@@ -319,52 +393,23 @@ mod portal {
         format!("could not ask the desktop for a screenshot: {e}")
     }
 
+    /// GNOME answers a screenshot request without asking only for an app it has allowed. It would ask the user,
+    /// but only for the focused app, and the shortcut's app has no window yet: GNOME refuses instead. Only the
+    /// user's own screenshot shortcut starts a capture, so the app allows itself in the desktop's permission
+    /// store (as GNOME's own dialog would). A "no" the user set (Settings > Apps) is kept; then the desktop's
+    /// own picker is used.
     pub fn capture() -> Result<Shot, String> {
         let conn = Connection::session().map_err(bus_err)?;
-        let sender = conn
-            .unique_name()
-            .ok_or("not connected to the desktop")?
-            .as_str()
-            .trim_start_matches(':')
-            .replace('.', "_");
-        let stamp = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or_default();
-        let token = format!("dura_{}_{stamp}", std::process::id());
-        // Listen on the request's path before asking, so a quick answer is not missed.
-        let path = format!("/org/freedesktop/portal/desktop/request/{sender}/{token}");
-        let request = Proxy::new(
-            &conn,
-            DESKTOP,
-            path.as_str(),
-            "org.freedesktop.portal.Request",
-        )
-        .map_err(bus_err)?;
-        let mut answers = request.receive_signal("Response").map_err(bus_err)?;
-        let portal = Proxy::new(
-            &conn,
-            DESKTOP,
-            "/org/freedesktop/portal/desktop",
-            "org.freedesktop.portal.Screenshot",
-        )
-        .map_err(bus_err)?;
-        let mut options: HashMap<&str, Value<'_>> = HashMap::new();
-        options.insert("handle_token", Value::from(token.as_str()));
-        options.insert("interactive", Value::from(false));
-        let _: OwnedObjectPath = portal.call("Screenshot", &("", options)).map_err(bus_err)?;
-        let answer = answers.next().ok_or("the desktop did not answer")?;
-        let (code, results): (u32, HashMap<String, OwnedValue>) =
-            answer.body().deserialize().map_err(bus_err)?;
-        match code {
-            0 => {}
-            1 => return Err("the screenshot was cancelled".into()),
-            _ => return Err("the desktop did not allow the screenshot".into()),
+        for app in super::portal_app_ids() {
+            if let Err(e) = allow(&conn, &app) {
+                eprintln!("could not allow screenshots for {app}: {e}");
+            }
         }
-        let uri = results
-            .get("uri")
-            .and_then(|v| <&str>::try_from(&**v).ok().map(str::to_string))
-            .ok_or("the desktop sent no picture")?;
+        let uri = match request(&conn, false)? {
+            Some(uri) => uri,
+            // Not allowed: GNOME's own screenshot picker always works, so the screenshot still happens.
+            None => request(&conn, true)?.ok_or("the desktop did not allow the screenshot")?,
+        };
         let file = path_from_uri(&uri).ok_or("the picture is not a local file")?;
         let read = read_png(&file);
         // The desktop saved the capture as a file for us; it must not stay on disk.
@@ -380,6 +425,79 @@ mod portal {
             windows: Vec::new(),
             rgba,
         })
+    }
+
+    const STORE: &str = "org.freedesktop.impl.portal.PermissionStore";
+
+    /// Allows screenshots for `app` in the permission store, unless the user has already decided.
+    fn allow(conn: &Connection, app: &str) -> Result<(), String> {
+        let store = Proxy::new(
+            conn,
+            STORE,
+            "/org/freedesktop/impl/portal/PermissionStore",
+            STORE,
+        )
+        .map_err(bus_err)?;
+        // Fails when the table does not exist yet: nothing decided.
+        let current: Option<(HashMap<String, Vec<String>>, OwnedValue)> =
+            store.call("Lookup", &("screenshot", "screenshot")).ok();
+        if current.is_some_and(|(apps, _)| apps.contains_key(app)) {
+            return Ok(());
+        }
+        let set: zbus::Result<()> = store.call(
+            "SetPermission",
+            &("screenshot", true, "screenshot", app, vec!["yes"]),
+        );
+        set.map_err(bus_err)
+    }
+
+    /// Asks the screenshot portal; the picture's URI, or None when the desktop refused.
+    fn request(conn: &Connection, interactive: bool) -> Result<Option<String>, String> {
+        let sender = conn
+            .unique_name()
+            .ok_or("not connected to the desktop")?
+            .as_str()
+            .trim_start_matches(':')
+            .replace('.', "_");
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or_default();
+        let token = format!("dura_{}_{stamp}", std::process::id());
+        // Listen on the request's path before asking, so a quick answer is not missed.
+        let path = format!("/org/freedesktop/portal/desktop/request/{sender}/{token}");
+        let request = Proxy::new(
+            conn,
+            DESKTOP,
+            path.as_str(),
+            "org.freedesktop.portal.Request",
+        )
+        .map_err(bus_err)?;
+        let mut answers = request.receive_signal("Response").map_err(bus_err)?;
+        let portal = Proxy::new(
+            conn,
+            DESKTOP,
+            "/org/freedesktop/portal/desktop",
+            "org.freedesktop.portal.Screenshot",
+        )
+        .map_err(bus_err)?;
+        let mut options: HashMap<&str, Value<'_>> = HashMap::new();
+        options.insert("handle_token", Value::from(token.as_str()));
+        options.insert("interactive", Value::from(interactive));
+        let _: OwnedObjectPath = portal.call("Screenshot", &("", options)).map_err(bus_err)?;
+        let answer = answers.next().ok_or("the desktop did not answer")?;
+        let (code, results): (u32, HashMap<String, OwnedValue>) =
+            answer.body().deserialize().map_err(bus_err)?;
+        match code {
+            0 => {}
+            1 => return Err("the screenshot was cancelled".into()),
+            _ => return Ok(None),
+        }
+        results
+            .get("uri")
+            .and_then(|v| <&str>::try_from(&**v).ok().map(str::to_string))
+            .map(Some)
+            .ok_or_else(|| "the desktop sent no picture".into())
     }
 
     fn read_png(path: &Path) -> Result<(u32, u32, Vec<u8>), String> {
@@ -422,23 +540,78 @@ mod portal {
     }
 }
 
-/// The shortcut lives in GNOME's own custom keyboard shortcuts (Settings > Keyboard), which work on X11
-/// and Wayland alike.
+/// Desktops whose own keyboard settings the app can add the screenshot shortcut to. They all run the same
+/// command (`dura-format --screenshot-now`), so everything after the key press is the same everywhere; only
+/// where the shortcut is written differs. On other desktops (KDE, Sway, ...) Settings shows that command for
+/// the user to add in the desktop's keyboard settings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Desktop {
+    /// GNOME and desktops built on it: Ubuntu, Zorin, Pop!_OS, Budgie.
+    Gnome,
+    /// Linux Mint's Cinnamon.
+    Cinnamon,
+    Mate,
+    Xfce,
+}
+
+/// What `XDG_CURRENT_DESKTOP` (a colon-separated list such as `zorin:GNOME`) says about the session.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Session {
+    Known(Desktop),
+    /// A desktop with its own shortcut settings the app does not write to (KDE, Sway, ...).
+    Other,
+    /// Not named: if GNOME's shortcut settings are there, they are used.
+    Unknown,
+}
+
+/// Cinnamon, MATE and XFCE come first: their sessions may also name GNOME.
+fn session_kind(names: &str) -> Session {
+    let names: Vec<String> = names
+        .split(':')
+        .map(|n| n.trim().to_ascii_lowercase())
+        .filter(|n| !n.is_empty())
+        .collect();
+    let has = |want: &[&str]| names.iter().any(|n| want.contains(&n.as_str()));
+    if has(&["x-cinnamon", "cinnamon"]) {
+        Session::Known(Desktop::Cinnamon)
+    } else if has(&["mate"]) {
+        Session::Known(Desktop::Mate)
+    } else if has(&["xfce"]) {
+        Session::Known(Desktop::Xfce)
+    } else if has(&["gnome", "ubuntu", "zorin", "pop", "budgie", "unity"]) {
+        Session::Known(Desktop::Gnome)
+    } else if names.is_empty() {
+        Session::Unknown
+    } else {
+        Session::Other
+    }
+}
+
+/// XFCE's settings list (`xfconf-query -l -v`): one `<property> <value>` per line.
+fn parse_xfconf(out: &str) -> Vec<(String, String)> {
+    out.lines()
+        .filter_map(|l| {
+            let (path, value) = l.split_once(char::is_whitespace)?;
+            Some((path.to_string(), value.trim().to_string()))
+        })
+        .collect()
+}
+
+/// A shortcut command this app wrote (in any copy of it: it may have moved since).
+fn is_our_command(value: &str) -> bool {
+    value.trim_end().ends_with(NOW_ARG)
+}
+
 #[cfg(target_os = "linux")]
-pub mod gnome {
-    use super::{NOW_ARG, format_list, gvariant_str, parse_list, parse_string, shell_quote};
+pub mod keys {
+    use super::{
+        Desktop, NOW_ARG, Session, format_list, gvariant_str, is_our_command, parse_list,
+        parse_string, parse_xfconf, session_kind, shell_quote,
+    };
     use crate::shot::shortcut::Shortcut;
 
-    const SCHEMA: &str = "org.gnome.settings-daemon.plugins.media-keys";
-    const KEY_PATH: &str =
-        "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/dura-format-screenshot/";
-
-    fn ours() -> String {
-        format!("{SCHEMA}.custom-keybinding:{KEY_PATH}")
-    }
-
-    fn gsettings(args: &[&str]) -> Result<String, String> {
-        let out = std::process::Command::new("gsettings")
+    fn run(program: &str, args: &[&str]) -> Result<String, String> {
+        let out = std::process::Command::new(program)
             .args(args)
             .output()
             .map_err(|e| format!("could not reach the desktop settings: {e}"))?;
@@ -452,56 +625,228 @@ pub mod gnome {
         }
     }
 
-    fn list() -> Result<Vec<String>, String> {
-        gsettings(&["get", SCHEMA, "custom-keybindings"]).map(|o| parse_list(&o))
+    fn gsettings(args: &[&str]) -> Result<String, String> {
+        run("gsettings", args)
     }
 
-    /// GNOME (and desktops built on it, such as Zorin and Ubuntu) has custom shortcuts; others do not.
-    pub fn available() -> bool {
-        list().is_ok()
-    }
-
-    pub fn enabled() -> bool {
-        list().is_ok_and(|l| l.iter().any(|p| p == KEY_PATH))
-    }
-
-    pub fn current() -> Option<Shortcut> {
-        let accel = parse_string(&gsettings(&["get", &ours(), "binding"]).ok()?);
-        Shortcut::from_gnome_accel(&accel)
-    }
-
-    fn command() -> Result<String, String> {
+    /// The command the shortcut runs: this program, with `--screenshot-now`.
+    pub fn command() -> Result<String, String> {
         let exe = std::env::current_exe()
             .map_err(|e| format!("could not find the app's program file: {e}"))?;
         Ok(format!("{} {NOW_ARG}", shell_quote(&exe.to_string_lossy())))
     }
 
-    /// The shortcut still starts this copy of the app (it may have been moved or updated).
-    pub fn command_current() -> bool {
-        let Ok(want) = command() else { return true };
-        gsettings(&["get", &ours(), "command"]).is_ok_and(|o| parse_string(&o) == want)
+    /// The desktop of this session, if the app can add a shortcut to it. A session that names no desktop,
+    /// but has GNOME's shortcut settings, counts as GNOME.
+    pub fn desktop() -> Option<Desktop> {
+        let names = std::env::var("XDG_CURRENT_DESKTOP").unwrap_or_default();
+        let desktop = match session_kind(&names) {
+            Session::Known(d) => d,
+            Session::Unknown => Desktop::Gnome,
+            Session::Other => return None,
+        };
+        desktop.reachable().then_some(desktop)
     }
 
-    pub fn set(on: bool, shortcut: &Shortcut) -> Result<(), String> {
-        let mut paths = list()?;
-        paths.retain(|p| p != KEY_PATH);
-        let key = ours();
-        if on {
-            gsettings(&["set", &key, "name", &gvariant_str("Dura Format screenshot")])?;
-            gsettings(&["set", &key, "command", &gvariant_str(&command()?)])?;
-            gsettings(&[
-                "set",
-                &key,
-                "binding",
-                &gvariant_str(&shortcut.gnome_accel()),
-            ])?;
-            paths.push(KEY_PATH.to_string());
-        } else {
-            for field in ["name", "command", "binding"] {
-                gsettings(&["reset", &key, field])?;
+    /// GNOME: a custom shortcut in `org.gnome.settings-daemon.plugins.media-keys` (Settings > Keyboard).
+    mod gnome {
+        pub const SCHEMA: &str = "org.gnome.settings-daemon.plugins.media-keys";
+        pub const LIST: &str = "custom-keybindings";
+        pub const PATH: &str =
+            "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings/dura-format-screenshot/";
+    }
+
+    /// Cinnamon: like GNOME, but listed by name and with a list of bindings.
+    mod cinnamon {
+        pub const SCHEMA: &str = "org.cinnamon.desktop.keybindings";
+        pub const LIST: &str = "custom-list";
+        pub const NAME: &str = "dura-format-screenshot";
+        pub const PATH: &str =
+            "/org/cinnamon/desktop/keybindings/custom-keybindings/dura-format-screenshot/";
+    }
+
+    /// MATE: every folder under `/org/mate/desktop/keybindings/` is a shortcut; no list.
+    mod mate {
+        pub const SCHEMA: &str = "org.mate.control-center.keybinding";
+        pub const PATH: &str = "/org/mate/desktop/keybindings/dura-format-screenshot/";
+    }
+
+    /// XFCE: `/commands/custom/<accelerator>` in the `xfce4-keyboard-shortcuts` channel, set to the command.
+    mod xfce {
+        pub const CHANNEL: &str = "xfce4-keyboard-shortcuts";
+        pub const BASE: &str = "/commands/custom";
+    }
+
+    fn relocatable(schema: &str, path: &str) -> String {
+        format!("{schema}.custom-keybinding:{path}")
+    }
+
+    fn xfce_entries() -> Result<Vec<(String, String)>, String> {
+        run(
+            "xfconf-query",
+            &["-c", xfce::CHANNEL, "-p", xfce::BASE, "-l", "-v"],
+        )
+        .map(|o| parse_xfconf(&o))
+    }
+
+    fn xfce_ours() -> Vec<(String, String)> {
+        xfce_entries()
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|(_, v)| is_our_command(v))
+            .collect()
+    }
+
+    impl Desktop {
+        /// Its settings can be read (the tool and the settings schema are installed).
+        fn reachable(self) -> bool {
+            match self {
+                Desktop::Gnome => gsettings(&["get", gnome::SCHEMA, gnome::LIST]).is_ok(),
+                Desktop::Cinnamon => {
+                    gsettings(&["get", cinnamon::SCHEMA, cinnamon::LIST]).is_ok()
+                }
+                Desktop::Mate => gsettings(&["get", &self.ours(), "binding"]).is_ok(),
+                Desktop::Xfce => run("xfconf-query", &["-c", xfce::CHANNEL, "-l"]).is_ok(),
             }
         }
-        gsettings(&["set", SCHEMA, "custom-keybindings", &format_list(&paths)]).map(|_| ())
+
+        /// The settings path of this app's shortcut (GSettings desktops).
+        fn ours(self) -> String {
+            match self {
+                Desktop::Gnome => relocatable(gnome::SCHEMA, gnome::PATH),
+                Desktop::Cinnamon => relocatable(cinnamon::SCHEMA, cinnamon::PATH),
+                Desktop::Mate => format!("{}:{}", mate::SCHEMA, mate::PATH),
+                Desktop::Xfce => String::new(),
+            }
+        }
+
+        /// The key MATE names the command by.
+        fn command_key(self) -> &'static str {
+            if self == Desktop::Mate {
+                "action"
+            } else {
+                "command"
+            }
+        }
+
+        pub fn enabled(self) -> bool {
+            match self {
+                Desktop::Gnome => gsettings(&["get", gnome::SCHEMA, gnome::LIST])
+                    .is_ok_and(|o| parse_list(&o).iter().any(|p| p == gnome::PATH)),
+                Desktop::Cinnamon => gsettings(&["get", cinnamon::SCHEMA, cinnamon::LIST])
+                    .is_ok_and(|o| parse_list(&o).iter().any(|p| p == cinnamon::NAME)),
+                Desktop::Mate => gsettings(&["get", &self.ours(), "binding"])
+                    .is_ok_and(|o| !parse_string(&o).is_empty()),
+                Desktop::Xfce => !xfce_ours().is_empty(),
+            }
+        }
+
+        pub fn current(self) -> Option<Shortcut> {
+            let accel = match self {
+                Desktop::Gnome | Desktop::Mate => {
+                    parse_string(&gsettings(&["get", &self.ours(), "binding"]).ok()?)
+                }
+                Desktop::Cinnamon => parse_list(&gsettings(&["get", &self.ours(), "binding"]).ok()?)
+                    .into_iter()
+                    .next()?,
+                Desktop::Xfce => {
+                    let (path, _) = xfce_ours().into_iter().next()?;
+                    path.strip_prefix(xfce::BASE)?.strip_prefix('/')?.to_string()
+                }
+            };
+            Shortcut::from_gnome_accel(&accel)
+        }
+
+        /// The shortcut still starts this copy of the app (it may have been moved or updated).
+        pub fn command_current(self) -> bool {
+            let Ok(want) = command() else { return true };
+            match self {
+                Desktop::Xfce => xfce_ours().iter().all(|(_, v)| *v == want),
+                _ => gsettings(&["get", &self.ours(), self.command_key()])
+                    .is_ok_and(|o| parse_string(&o) == want),
+            }
+        }
+
+        /// Adds the shortcut (or changes its keys), or removes it.
+        pub fn set(self, on: bool, shortcut: &Shortcut) -> Result<(), String> {
+            let accel = shortcut.gnome_accel();
+            match self {
+                Desktop::Gnome | Desktop::Cinnamon => {
+                    let (schema, list, entry) = if self == Desktop::Gnome {
+                        (gnome::SCHEMA, gnome::LIST, gnome::PATH)
+                    } else {
+                        (cinnamon::SCHEMA, cinnamon::LIST, cinnamon::NAME)
+                    };
+                    let mut entries = parse_list(&gsettings(&["get", schema, list])?);
+                    entries.retain(|p| p != entry);
+                    let key = self.ours();
+                    if on {
+                        let binding = if self == Desktop::Gnome {
+                            gvariant_str(&accel)
+                        } else {
+                            format_list(&[accel])
+                        };
+                        gsettings(&["set", &key, "name", &gvariant_str("Dura Format screenshot")])?;
+                        gsettings(&["set", &key, "command", &gvariant_str(&command()?)])?;
+                        gsettings(&["set", &key, "binding", &binding])?;
+                        entries.push(entry.to_string());
+                    } else {
+                        for field in ["name", "command", "binding"] {
+                            gsettings(&["reset", &key, field])?;
+                        }
+                    }
+                    gsettings(&["set", schema, list, &format_list(&entries)]).map(|_| ())
+                }
+                Desktop::Mate => {
+                    let key = self.ours();
+                    if on {
+                        gsettings(&["set", &key, "name", &gvariant_str("Dura Format screenshot")])?;
+                        gsettings(&["set", &key, "action", &gvariant_str(&command()?)])?;
+                        gsettings(&["set", &key, "binding", &gvariant_str(&accel)])
+                            .map(|_| ())
+                    } else {
+                        for field in ["name", "action", "binding"] {
+                            gsettings(&["reset", &key, field])?;
+                        }
+                        Ok(())
+                    }
+                }
+                Desktop::Xfce => {
+                    let path = format!("{}/{accel}", xfce::BASE);
+                    // Never replace a shortcut the user made for something else.
+                    if on
+                        && xfce_entries()?
+                            .iter()
+                            .any(|(p, v)| *p == path && !is_our_command(v))
+                    {
+                        return Err(format!(
+                            "{} is already used by another shortcut. Choose another one.",
+                            shortcut.label()
+                        ));
+                    }
+                    for (old, _) in xfce_ours() {
+                        run("xfconf-query", &["-c", xfce::CHANNEL, "-p", &old, "-r"])?;
+                    }
+                    if on {
+                        run(
+                            "xfconf-query",
+                            &[
+                                "-c",
+                                xfce::CHANNEL,
+                                "-p",
+                                &path,
+                                "-n",
+                                "-t",
+                                "string",
+                                "-s",
+                                &command()?,
+                            ],
+                        )?;
+                    }
+                    Ok(())
+                }
+            }
+        }
     }
 }
 
@@ -630,6 +975,68 @@ mod tests {
         );
         assert_eq!(path_from_uri("https://example.com/a.png"), None);
         assert_eq!(path_from_uri("file://server/share/a.png"), None);
+    }
+
+    #[test]
+    fn knows_which_desktop_keeps_the_shortcut() {
+        use Desktop::*;
+        for (names, want) in [
+            ("zorin:GNOME", Session::Known(Gnome)),
+            ("ubuntu:GNOME", Session::Known(Gnome)),
+            ("pop:GNOME", Session::Known(Gnome)),
+            ("Budgie:GNOME", Session::Known(Gnome)),
+            ("X-Cinnamon", Session::Known(Cinnamon)),
+            ("MATE", Session::Known(Mate)),
+            ("XFCE", Session::Known(Xfce)),
+            ("KDE", Session::Other),
+            ("sway", Session::Other),
+            ("", Session::Unknown),
+        ] {
+            assert_eq!(session_kind(names), want, "{names}");
+        }
+    }
+
+    #[test]
+    fn reads_xfce_shortcuts_and_finds_ours() {
+        let out = "/commands/custom/<Alt>F2          xfce4-appfinder --collapsed\n\
+                   /commands/custom/<Alt>a           /usr/bin/dura-format --screenshot-now\n\
+                   /commands/custom/override         true\n";
+        let entries = parse_xfconf(out);
+        assert_eq!(entries.len(), 3);
+        assert_eq!(
+            entries[1],
+            (
+                "/commands/custom/<Alt>a".to_string(),
+                "/usr/bin/dura-format --screenshot-now".to_string()
+            )
+        );
+        let ours: Vec<_> = entries.iter().filter(|(_, v)| is_our_command(v)).collect();
+        assert_eq!(ours.len(), 1);
+        assert!(!is_our_command("xfce4-appfinder --collapsed"));
+    }
+
+    #[test]
+    fn finds_the_app_id_the_screenshot_portal_sees() {
+        let id = app_id_from_unit;
+        assert_eq!(
+            id(r"app-gnome-dura\x2dformat-35158.scope").as_deref(),
+            Some("dura-format")
+        );
+        assert_eq!(
+            id(r"app-dura\x2dformat-35158.scope").as_deref(),
+            Some("dura-format")
+        );
+        assert_eq!(
+            id("app-com.microsoft.VSCode-32115.scope").as_deref(),
+            Some("com.microsoft.VSCode")
+        );
+        assert_eq!(
+            id("app-gnome-org.gnome.Terminal@abc.service").as_deref(),
+            Some("org.gnome.Terminal")
+        );
+        assert_eq!(id("gnome-terminal-server.service"), None);
+        assert_eq!(id("session-2.scope"), None);
+        assert_eq!(unescape_unit(r"Dura\x20Format").as_deref(), Some("Dura Format"));
     }
 
     #[test]

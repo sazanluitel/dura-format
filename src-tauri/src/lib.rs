@@ -144,6 +144,30 @@ fn main_ready(app: AppHandle, reveal: State<'_, Reveal>) {
     }
 }
 
+/// The hidden window is waiting for the files the page is opening: the app was started to show them.
+#[tauri::command]
+fn main_waiting(reveal: State<'_, Reveal>) -> bool {
+    reveal.0.load(Ordering::SeqCst)
+}
+
+/// The user closed the file the app was started for: close the app, like a photo viewer. With a screenshot
+/// editor still open the window only hides, and the app ends with that editor (see `shot::editor_closed`).
+#[tauri::command]
+fn close_main(app: AppHandle) {
+    let Some(main) = app.get_webview_window("main") else {
+        return;
+    };
+    let editor_open = app.webview_windows().keys().any(|l| l.starts_with("shot-"));
+    let closed = if editor_open {
+        main.hide()
+    } else {
+        main.close()
+    };
+    if let Err(err) = closed {
+        eprintln!("could not close the window: {err}");
+    }
+}
+
 /// Preferred window size, in logical pixels, before it is fitted to the screen.
 const PREFERRED: (f64, f64) = (1280.0, 820.0);
 
@@ -300,6 +324,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             take_opened_files,
             main_ready,
+            main_waiting,
+            close_main,
             default_app::pdf_default_status,
             default_app::image_default_status,
             default_app::open_default_apps_settings,

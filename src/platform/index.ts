@@ -47,9 +47,10 @@ export interface Platform {
   openFiles(): Promise<PickedFile[]>;
   /**
    * PDFs and images opened by the operating system ("Open with", double-click); several PDFs at once open
-   * as one document. The callback's promise settles once they are open.
+   * as one document. The callback's promise settles once they are open. `alone` is true when the app was
+   * started for these files (its window was waiting for them), so closing them may close the app.
    */
-  onExternalOpen(cb: (files: OpenedFile[]) => void | Promise<void>): void;
+  onExternalOpen(cb: (files: OpenedFile[], alone: boolean) => void | Promise<void>): void;
   /**
    * Saves one new file; the original PDF is never overwritten. The type follows the name's extension.
    * Resolves the name it was saved under (the user may change it), or null if the user cancelled.
@@ -71,6 +72,8 @@ export interface Platform {
   openLink(url: string): Promise<void>;
   /** Opens the system print dialog for a PDF. */
   printPdf(bytes: Uint8Array): Promise<void>;
+  /** Closes the app (desktop only): its window was opened just to show a file, which the user closed. */
+  closeApp?: () => Promise<void>;
 }
 
 let current: Platform | null = null;

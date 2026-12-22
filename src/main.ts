@@ -15,7 +15,7 @@ import { initNavigation } from './viewer/navigation';
 import { initFind } from './viewer/find';
 import { initSidePanel } from './viewer/sidePanel';
 import { initPresent } from './viewer/present';
-import { initImageViewer } from './imageview/viewer';
+import { initImageViewer, markOpenedAlone } from './imageview/viewer';
 import { initImageTools } from './imagetools/panel';
 import { initImageEdit } from './imageedit/edit';
 import { openAny, pickedFrom } from './document/openFiles';
@@ -68,7 +68,10 @@ ui();
 initUnsavedTracking();
 
 // Registered last, so a file handed over at launch opens into a fully set-up app.
-platform.onExternalOpen((files) => openAny(files.map(pickedFrom)));
+platform.onExternalOpen(async (files, alone) => {
+  await openAny(files.map(pickedFrom));
+  if (alone) markOpenedAlone();
+});
 registerServiceWorker();
 if (isTauri()) void import('./platform/defaultApp').then((m) => m.offerDefaultApps());
 if (isTauri()) void import('./platform/screenshot').then((m) => m.initScreenshotSettings());

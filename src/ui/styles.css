@@ -2934,3 +2934,20 @@ body[data-mode='pdf'] #pnl-tools #tMarkup {
 .shotset p.warn {
   color: var(--red);
 }
+.shotset .shotman {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.shotset .shotman[hidden] {
+  display: none;
+}
+.shotset #shotCmd {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--bg);
+  overflow-wrap: anywhere;
+  user-select: all;
+}

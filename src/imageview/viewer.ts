@@ -6,6 +6,8 @@ import { clampPan, fitScale, stepScale, turned, wheelFactor, wrapIndex, zoomAt, 
 import { closePanel, imageShown, imageViewOpen, openPanelId, setHomeWanted, setImageView } from '../ui/shell';
 import { ui } from '../ui/toolbar';
 import { hasDocument } from '../document/sources';
+import { hasUnsavedChanges } from '../document/unsaved';
+import { platform } from '../platform';
 import { folderOf, formatSize } from '../home/recent';
 import { imageOpened, onDocumentOpened } from '../events';
 import {
@@ -788,6 +790,32 @@ export function openImages(sources: PickedFile[], start = 0): void {
   byId('ivStage').focus({ preventScroll: true });
 }
 
+/** The set the app was started to show (opened from the file manager); 0 when there is none. */
+let aloneSetId = 0;
+
+/**
+ * The images just opened are why the app was started (opened from the file manager): closing them closes
+ * the app, as a photo viewer does, instead of showing Home.
+ */
+export function markOpenedAlone(): void {
+  if (imageViewOpen()) aloneSetId = setId;
+}
+
+/** The viewer's Close (button or Esc): the app too when it was started for these images. */
+function closeByUser(): void {
+  const quit = platform().closeApp;
+  if (quit && aloneSetId === setId && !(hasDocument() && hasUnsavedChanges())) {
+    aloneSetId = 0;
+    // The app ends, so nothing is shown first; if it only hides (a screenshot editor is open), Home is next.
+    void quit().then(closeImages, (err: unknown) => {
+      console.error('Could not close the app', err);
+      closeImages();
+    });
+    return;
+  }
+  closeImages();
+}
+
 export function closeImages(): void {
   if (!imageViewOpen()) return;
   stopSlideshow();
@@ -831,7 +859,7 @@ function onKey(e: KeyboardEvent): void {
   let handled = true;
   if (k === 'Escape') {
     if (slideshow) stopSlideshow();
-    else closeImages();
+    else closeByUser();
   } else if (k === 'F5') {
     if (slideshow) stopSlideshow();
     else void startSlideshow();
@@ -968,7 +996,7 @@ function initPointer(): void {
 export function initImageViewer(): void {
   const iv = byId('iv');
   byId('ivStage').tabIndex = -1;
-  byId('ivClose').onclick = closeImages;
+  byId('ivClose').onclick = closeByUser;
   byId('ivPrev').onclick = () => go(-1);
   byId('ivNext').onclick = () => go(1);
   byId('ivRotL').onclick = () => rotate(-1);

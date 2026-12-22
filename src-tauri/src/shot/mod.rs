@@ -476,6 +476,9 @@ pub struct ShotSettings {
     shortcut: String,
     /// None until the helper has tried this shortcut.
     registered: Option<bool>,
+    /// Linux desktops whose shortcut settings the app cannot write (KDE, Sway, ...): the command for the user
+    /// to add there themselves.
+    manual: Option<String>,
 }
 
 #[tauri::command]
@@ -494,21 +497,36 @@ pub fn shot_settings() -> ShotSettings {
             running,
             shortcut,
             registered,
+            manual: None,
         }
     }
     #[cfg(target_os = "linux")]
-    {
-        let enabled = linux::gnome::enabled();
-        ShotSettings {
-            supported: linux::gnome::available(),
-            platform: "linux",
-            enabled,
-            running: true,
-            shortcut: linux::gnome::current()
-                .map(|s| s.label())
-                .unwrap_or_else(|| shortcut::DEFAULT.into()),
-            registered: enabled.then_some(true),
+    match linux::keys::desktop() {
+        Some(desktop) => {
+            let enabled = desktop.enabled();
+            ShotSettings {
+                supported: true,
+                platform: "linux",
+                enabled,
+                running: true,
+                shortcut: desktop
+                    .current()
+                    .map(|s| s.label())
+                    .unwrap_or_else(|| shortcut::DEFAULT.into()),
+                registered: enabled.then_some(true),
+                manual: None,
+            }
         }
+        // The capture works on every desktop; only adding the shortcut is left to the user.
+        None => ShotSettings {
+            supported: true,
+            platform: "linux",
+            enabled: false,
+            running: true,
+            shortcut: shortcut::DEFAULT.into(),
+            registered: None,
+            manual: linux::keys::command().ok(),
+        },
     }
     #[cfg(not(any(windows, target_os = "linux")))]
     ShotSettings {
@@ -518,6 +536,7 @@ pub fn shot_settings() -> ShotSettings {
         running: false,
         shortcut: shortcut::DEFAULT.into(),
         registered: None,
+        manual: None,
     }
 }
 
@@ -540,7 +559,9 @@ pub fn shot_configure(enabled: bool, shortcut: String) -> Result<ShotSettings, S
     }
     #[cfg(target_os = "linux")]
     {
-        linux::gnome::set(enabled, &parsed)?;
+        linux::keys::desktop()
+            .ok_or("Add the shortcut in your desktop's keyboard settings")?
+            .set(enabled, &parsed)?;
         Ok(shot_settings())
     }
     #[cfg(not(any(windows, target_os = "linux")))]
@@ -568,10 +589,11 @@ pub fn ensure_helper() {
     }
     // The shortcut's command names the program file; keep it pointing at this copy after a move or update.
     #[cfg(target_os = "linux")]
-    if linux::gnome::enabled()
-        && !linux::gnome::command_current()
-        && let Some(s) = linux::gnome::current()
-        && let Err(err) = linux::gnome::set(true, &s)
+    if let Some(desktop) = linux::keys::desktop()
+        && desktop.enabled()
+        && !desktop.command_current()
+        && let Some(s) = desktop.current()
+        && let Err(err) = desktop.set(true, &s)
     {
         eprintln!("{err}");
     }
