@@ -164,6 +164,79 @@ pub fn run_entry_current() -> bool {
     }
 }
 
+/// The full path of a process's program file, or None if it cannot be read.
+fn process_exe(pid: u32) -> Option<PathBuf> {
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+        QueryFullProcessImageNameW,
+    };
+    // SAFETY: plain call; the handle is closed by Owned.
+    let h = Owned(unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) });
+    if h.0.is_null() {
+        return None;
+    }
+    let mut buf = vec![0u16; 32_768];
+    let mut len = buf.len() as u32;
+    // SAFETY: buf holds len UTF-16 units; len is updated to the length written.
+    if unsafe { QueryFullProcessImageNameW(h.0, PROCESS_NAME_WIN32, buf.as_mut_ptr(), &mut len) }
+        == 0
+    {
+        return None;
+    }
+    Some(PathBuf::from(String::from_utf16_lossy(
+        &buf[..len as usize],
+    )))
+}
+
+struct Editors {
+    exe: PathBuf,
+    own: u32,
+    found: Vec<windows_sys::Win32::Foundation::HWND>,
+}
+
+unsafe extern "system" fn each_editor(
+    hwnd: windows_sys::Win32::Foundation::HWND,
+    lparam: windows_sys::Win32::Foundation::LPARAM,
+) -> i32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowTextW, GetWindowThreadProcessId};
+    // SAFETY: lparam is the &mut Editors passed to EnumWindows, alive for the whole enumeration; the
+    // buffers are locals of the given sizes.
+    unsafe {
+        let e = &mut *(lparam as *mut Editors);
+        let mut title = [0u16; 16];
+        let n = GetWindowTextW(hwnd, title.as_mut_ptr(), title.len() as i32);
+        if String::from_utf16_lossy(&title[..n.max(0) as usize]) != "Screenshot" {
+            return 1;
+        }
+        let mut pid = 0u32;
+        GetWindowThreadProcessId(hwnd, &mut pid);
+        if pid != e.own && process_exe(pid).is_some_and(|p| p.eq(&e.exe)) {
+            e.found.push(hwnd);
+        }
+        1
+    }
+}
+
+/// Asks the screenshot editors of other copies of this program to close (a newer capture replaces them).
+/// Only windows titled "Screenshot" of this same program file are touched.
+pub fn close_other_editors() {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{EnumWindows, PostMessageW, WM_CLOSE};
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
+    let mut editors = Editors {
+        exe,
+        own: std::process::id(),
+        found: Vec::new(),
+    };
+    // SAFETY: the callback only uses `editors` during this call.
+    unsafe { EnumWindows(Some(each_editor), &mut editors as *mut Editors as isize) };
+    for hwnd in editors.found {
+        // SAFETY: posting a message to a window handle is safe even if it has closed since.
+        unsafe { PostMessageW(hwnd, WM_CLOSE, 0, 0) };
+    }
+}
+
 pub fn start_helper() -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     const DETACHED_PROCESS: u32 = 0x0000_0008;

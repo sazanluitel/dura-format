@@ -30,6 +30,13 @@ export interface PageRef {
  */
 let sources: Source[] = [];
 let refs: PageRef[] = [];
+let madeInApp = false;
+
+/** The open document was made in the app rather than opened from a saved file, so it is saved, not saved as. */
+export const isMadeInApp = (): boolean => madeInApp;
+export function setMadeInApp(made: boolean): void {
+  madeInApp = made;
+}
 
 /** Registers an opened file and returns the page keys of its pages, in file order. */
 export function addSource(src: Omit<Source, 'id'>): number[] {

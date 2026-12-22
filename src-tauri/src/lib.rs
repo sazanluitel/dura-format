@@ -112,7 +112,9 @@ pub(crate) fn reveal_after_open(app: &AppHandle) {
 
 /// The main window is on screen, or about to be (a handed-over file is opening in it).
 pub(crate) fn main_wanted(app: &AppHandle) -> bool {
-    app.state::<Reveal>().0.load(Ordering::SeqCst)
+    // The screenshot editor's own process has no main window and no Reveal.
+    app.try_state::<Reveal>()
+        .is_some_and(|r| r.0.load(Ordering::SeqCst))
         || app
             .get_webview_window("main")
             .is_some_and(|w| w.is_visible().unwrap_or(false))
@@ -195,6 +197,57 @@ fn take_opened_files(pending: State<'_, Pending>) -> Vec<String> {
         .collect()
 }
 
+/// The app's configuration and web assets; made in one place, since each expansion embeds all the assets.
+fn context() -> tauri::Context {
+    tauri::generate_context!()
+}
+
+/// How long the screenshot editor process may take to show its window before it gives up and ends.
+#[cfg(windows)]
+const EDITOR_DEADLINE: std::time::Duration = std::time::Duration::from_secs(15);
+
+/// `dura-format.exe --screenshot <name>` (from the helper): the screenshot editor alone, in its own process.
+/// Creating a WebView2 window inside the running app could hang its main thread for good, freezing the app
+/// and every file sent to it; in its own process a stuck editor affects nothing else, and ends itself.
+#[cfg(windows)]
+pub fn run_screenshot_editor(name: String) {
+    let mut ctx = context();
+    // No main window here: only the editor.
+    ctx.config_mut().app.windows.clear();
+    std::thread::spawn(|| {
+        std::thread::sleep(EDITOR_DEADLINE);
+        if !shot::editor_was_shown() {
+            eprintln!("the screenshot editor did not appear; ending it");
+            std::process::exit(1);
+        }
+    });
+    let app = tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .manage(shot::ShotState::default())
+        .invoke_handler(tauri::generate_handler![
+            shot::shot_take,
+            shot::shot_show,
+            shot::shot_close,
+            shot::shot_copy,
+            shot::shot_open
+        ])
+        .setup(move |app| {
+            // Off the main thread: building a window there while it is setting up can deadlock.
+            let app = app.handle().clone();
+            std::thread::spawn(move || {
+                if let Err(err) = shot::receive(&app, &name) {
+                    eprintln!("screenshot: {err}");
+                    app.exit(0);
+                }
+            });
+            Ok(())
+        })
+        .build(ctx)
+        .expect("error while starting the screenshot editor");
+    app.run(|_app, _event| {});
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let mut builder = tauri::Builder::default();
@@ -204,20 +257,10 @@ pub fn run() {
     #[cfg(desktop)]
     {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, cwd| {
-            if let Some(name) = shot::screenshot_arg(&args) {
-                // Building a window inside this handler deadlocks on Windows (WebView2), which would freeze
-                // the app for every later launch; so the editor is opened from another thread.
-                #[cfg(windows)]
-                {
-                    let app = app.clone();
-                    std::thread::spawn(move || {
-                        if let Err(err) = shot::receive(&app, &name) {
-                            eprintln!("screenshot: {err}");
-                        }
-                    });
-                }
-                #[cfg(not(windows))]
-                let _ = name;
+            // The Windows screenshot editor (its own process) sends "Open in Dura Format" here.
+            #[cfg(windows)]
+            if let Some((file, name)) = shot::open_screenshot_arg(&args) {
+                shot::receive_opened(app, &file, name);
                 return;
             }
             #[cfg(target_os = "linux")]
@@ -275,20 +318,10 @@ pub fn run() {
         ])
         .setup(|app| {
             shot::ensure_helper();
-            // Started by the screenshot helper: open only the editor; the main window stays hidden.
-            if let Some(name) = shot::screenshot_arg(std::env::args()) {
-                #[cfg(windows)]
-                {
-                    let app = app.handle().clone();
-                    std::thread::spawn(move || {
-                        if let Err(err) = shot::receive(&app, &name) {
-                            eprintln!("screenshot: {err}");
-                            app.exit(0);
-                        }
-                    });
-                }
-                #[cfg(not(windows))]
-                let _ = name;
+            // Started by the screenshot editor's "Open in Dura Format": the window waits for the picture.
+            #[cfg(windows)]
+            if let Some((file, name)) = shot::open_screenshot_arg(std::env::args()) {
+                shot::receive_opened(app.handle(), &file, name);
                 return Ok(());
             }
             // Started by the desktop's screenshot shortcut (Linux): capture, then open only the editor.
@@ -320,7 +353,7 @@ pub fn run() {
             let _ = app;
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context())
         .expect("error while building the Dura Format app");
 
     app.run(|_app, _event| {

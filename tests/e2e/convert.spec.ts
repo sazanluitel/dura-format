@@ -80,6 +80,9 @@ test('Images to PDF makes one page per image, in order, and opens it', async ({ 
   await pickImages(page, [png('red.png'), jpg, png('blue-margin.png')]);
   await expect(page.locator('#toast')).toContainText('Opened 3 pages');
   await expect(page.locator('#grid .gtile')).toHaveCount(3);
+  // A PDF made in the app has never been saved: Save, not Save as.
+  await page.locator('#vSingle').click();
+  await expect(page.locator('#bSaveLbl')).toHaveText('Save');
 
   const res = await inspect(page, await save(page), { scale: 1, samples: [{ page: 1, x: 100, y: 75 }] });
   // 96 dpi: 120 px -> 90 pt, 300 x 200 px -> 225 x 150 pt, 200 x 100 px -> 150 x 75 pt.

@@ -1,4 +1,4 @@
-import { hasDocument } from '../document/sources';
+import { hasDocument, isMadeInApp } from '../document/sources';
 import { COLORS, S, isDrawTool, selectedItem, type FontKey, type TextItem, type Tool } from '../state';
 import { clamp } from '../geometry';
 import { commit, history, redo, undo } from '../actions';
@@ -159,7 +159,12 @@ export function updateSaveButton(): void {
     : 'Print all pages';
   if (saveBusy) return;
   const b = byId<HTMLButtonElement>('bSave');
-  byId('bSaveLbl').textContent = n ? `Save ${n} page${n === 1 ? '' : 's'}` : 'Save';
+  // A file opened from disk is already saved: Save always writes a new copy, so it is called Save as.
+  byId('bSaveLbl').textContent = n
+    ? `Save ${n} page${n === 1 ? '' : 's'}`
+    : hasDocument() && !isMadeInApp()
+      ? 'Save as'
+      : 'Save';
   b.title = n
     ? `Save the ${n === 1 ? 'selected page' : `${n} selected pages`} as a new PDF. Your original PDF is not changed.`
     : editingImage()

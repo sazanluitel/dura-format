@@ -52,7 +52,7 @@ function store(key: string, value: unknown): void {
 /** Replaces the open document with a changed copy, shown at once; it is unsaved until the user saves. */
 async function showResult(bytes: Uint8Array, suffix: string, message: string): Promise<void> {
   const name = suffixedPdfName(S.name, suffix);
-  await openDocuments([{ name, bytes }]);
+  await openDocuments([{ name, bytes, created: true }]);
   if (S.name !== name) return;
   markUnsaved();
   toast(message);

@@ -110,6 +110,9 @@ pub fn receive(app: &AppHandle, name: &str) -> Result<(), String> {
 
 #[cfg(any(windows, target_os = "linux"))]
 fn open_editor(app: &AppHandle, x: i32, y: i32, w: u32, h: u32) -> Result<(), String> {
+    // Each Windows capture has its own editor process: a new one replaces the editor still on screen.
+    #[cfg(windows)]
+    win::close_other_editors();
     let n = {
         let state = app.state::<ShotState>();
         let mut c = lock(&state.count);
@@ -189,9 +192,18 @@ pub fn shot_take(state: tauri::State<'_, ShotState>) -> Result<tauri::ipc::Respo
         .ok_or_else(|| "There is no screen picture to edit".into())
 }
 
+static SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// The editor has been on screen at least once (read by the editor process's deadline, without asking the
+/// main thread, which may be the thing that is stuck).
+pub fn editor_was_shown() -> bool {
+    SHOWN.load(Ordering::SeqCst)
+}
+
 /// The page has drawn the picture: show the window, so the screen never flashes empty.
 #[tauri::command]
 pub fn shot_show(window: WebviewWindow) -> Result<(), String> {
+    SHOWN.store(true, Ordering::SeqCst);
     window.show().map_err(|e| e.to_string())?;
     let _ = window.set_focus();
     Ok(())
@@ -309,9 +321,119 @@ pub fn shot_open(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<(),
         .and_then(percent_decode)
         .filter(|n| !n.is_empty() && n.len() < 200 && !n.contains(['/', '\\']))
         .unwrap_or_else(|| "Screenshot.png".into());
-    *lock(&app.state::<ShotState>().open) = Some((name, raw_body(&request)?));
-    crate::reveal_after_open(&app);
-    app.emit("open-files", ()).map_err(|e| e.to_string())
+    let png = raw_body(&request)?;
+    // The editor is its own process on Windows: the picture goes to the main app through a file it deletes.
+    #[cfg(windows)]
+    {
+        let _ = app;
+        open_in_main_app(&name, &png)
+    }
+    #[cfg(not(windows))]
+    {
+        *lock(&app.state::<ShotState>().open) = Some((name, png));
+        crate::reveal_after_open(&app);
+        app.emit("open-files", ()).map_err(|e| e.to_string())
+    }
+}
+
+pub const OPEN_ARG: &str = "--open-screenshot";
+/// Larger than any screen's PNG; a bigger file is not one the editor wrote.
+#[cfg(windows)]
+const MAX_OPEN_BYTES: u64 = 512 * 1024 * 1024;
+
+/// Writes the picture where only this user can read it and starts the app with it; a running app gets it
+/// through the single-instance hand-over.
+#[cfg(windows)]
+fn open_in_main_app(name: &str, png: &[u8]) -> Result<(), String> {
+    let dir = win::settings_dir().ok_or("LOCALAPPDATA is not set")?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("could not open the screenshot: {e}"))?;
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or_default();
+    let file = dir.join(format!("open-{}-{stamp}.png", std::process::id()));
+    std::fs::write(&file, png).map_err(|e| format!("could not open the screenshot: {e}"))?;
+    let exe = std::env::current_exe().map_err(|e| format!("could not find the app: {e}"))?;
+    if let Err(e) = std::process::Command::new(exe)
+        .arg(OPEN_ARG)
+        .arg(&file)
+        .arg(name)
+        .spawn()
+    {
+        let _ = std::fs::remove_file(&file);
+        return Err(format!("could not start the app: {e}"));
+    }
+    Ok(())
+}
+
+/// A shown name for a screenshot: plain, short, no folders.
+fn valid_shot_name(name: &str) -> bool {
+    !name.is_empty() && name.len() < 200 && !name.contains(['/', '\\']) && !name.contains('\0')
+}
+
+/// The screenshot file and its name after `--open-screenshot`. Only a file the editor wrote is accepted: in
+/// the app's own screenshot folder, named `open-<pid>-<stamp>.png`. The app deletes it once read, so any
+/// other path is refused rather than read and deleted.
+pub fn open_screenshot_arg<I, S>(args: I) -> Option<(std::path::PathBuf, String)>
+where
+    I: IntoIterator<Item = S>,
+    S: AsRef<str>,
+{
+    let mut it = args.into_iter();
+    while let Some(a) = it.next() {
+        if a.as_ref() == OPEN_ARG {
+            let file = std::path::PathBuf::from(it.next()?.as_ref());
+            let name = it.next()?.as_ref().to_string();
+            #[cfg(windows)]
+            let dir = win::settings_dir()?;
+            #[cfg(not(windows))]
+            let dir = std::env::temp_dir();
+            return (is_open_file(&file, &dir) && valid_shot_name(&name)).then_some((file, name));
+        }
+    }
+    None
+}
+
+fn is_open_file(file: &std::path::Path, dir: &std::path::Path) -> bool {
+    let named_right = file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .and_then(|n| n.strip_prefix("open-"))
+        .and_then(|n| n.strip_suffix(".png"))
+        .is_some_and(|n| {
+            let mut parts = n.split('-');
+            let ok = |p: Option<&str>| {
+                p.is_some_and(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+            };
+            ok(parts.next()) && ok(parts.next()) && parts.next().is_none()
+        });
+    named_right && file.parent() == Some(dir)
+}
+
+/// Takes the screenshot the editor process wrote (and deletes it), then opens it in the main window.
+#[cfg(windows)]
+pub fn receive_opened(app: &AppHandle, file: &std::path::Path, name: String) {
+    let read = std::fs::metadata(file)
+        .map_err(|e| e.to_string())
+        .and_then(|m| {
+            if m.len() > MAX_OPEN_BYTES {
+                Err("the screenshot file is too large".into())
+            } else {
+                std::fs::read(file).map_err(|e| e.to_string())
+            }
+        });
+    if let Err(e) = std::fs::remove_file(file) {
+        eprintln!("could not remove {}: {e}", file.display());
+    }
+    match read {
+        Ok(png) => *lock(&app.state::<ShotState>().open) = Some((name, png)),
+        Err(e) => eprintln!("could not open the screenshot: {e}"),
+    }
+    // Either way the window comes forward; with nothing to open, the page shows it as it is.
+    crate::reveal_after_open(app);
+    if let Err(e) = app.emit("open-files", ()) {
+        eprintln!("could not notify the page about the screenshot: {e}");
+    }
 }
 
 fn percent_decode(s: &str) -> Option<String> {
@@ -477,6 +599,26 @@ mod tests {
             None
         );
         assert_eq!(screenshot_arg(["app.exe", "photo.png"]), None);
+    }
+
+    #[test]
+    fn only_screenshots_the_editor_wrote_are_opened_and_deleted() {
+        use super::{is_open_file, valid_shot_name};
+        let dir = std::env::temp_dir().join("dura-shots");
+        assert!(is_open_file(&dir.join("open-123-1734567890.png"), &dir));
+        // Elsewhere, or not named as the editor names them: refused, so never read nor deleted.
+        assert!(!is_open_file(
+            &std::env::temp_dir().join("open-123-1.png"),
+            &dir
+        ));
+        assert!(!is_open_file(&dir.join("report.pdf"), &dir));
+        assert!(!is_open_file(&dir.join("open-123.png"), &dir));
+        assert!(!is_open_file(&dir.join("open-1-2-3.png"), &dir));
+        assert!(!is_open_file(&dir.join("open-a-1.png"), &dir));
+        assert!(!is_open_file(&dir.join("sub").join("open-1-2.png"), &dir));
+        assert!(valid_shot_name("Screenshot 2026-12-22 101500.png"));
+        assert!(!valid_shot_name(""));
+        assert!(!valid_shot_name("..\\evil.png"));
     }
 
     #[test]

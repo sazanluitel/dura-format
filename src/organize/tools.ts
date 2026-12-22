@@ -70,7 +70,7 @@ async function imagesToPdfTool(): Promise<void> {
     toast(err instanceof Error ? err.message : 'Could not make a PDF of these images');
     return;
   }
-  await openOrAppend([{ name: pdfNameForImage(images[0]!.name), bytes }]);
+  await openOrAppend([{ name: pdfNameForImage(images[0]!.name), bytes, created: true }]);
 }
 
 async function rearrange(): Promise<void> {

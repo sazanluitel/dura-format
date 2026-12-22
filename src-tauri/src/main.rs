@@ -9,6 +9,12 @@ fn main() {
         dura_format_lib::shot::helper::run();
         return;
     }
+    // A capture from the helper: the editor runs as its own process, never inside the running app.
+    #[cfg(windows)]
+    if let Some(name) = dura_format_lib::shot::screenshot_arg(std::env::args()) {
+        dura_format_lib::run_screenshot_editor(name);
+        return;
+    }
     // Keeps a copied screenshot on the Linux clipboard after the app closes; no window, no web view.
     #[cfg(target_os = "linux")]
     if std::env::args().nth(1).as_deref() == Some(dura_format_lib::shot::linux::CLIP_ARG) {

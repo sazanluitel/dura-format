@@ -208,7 +208,7 @@ test('with pages selected, Save asks for a name and saves just those pages', asy
   await page.keyboard.press('Escape');
 
   await openGrid(page);
-  await expect(page.locator('#bSaveLbl')).toHaveText('Save');
+  await expect(page.locator('#bSaveLbl')).toHaveText('Save as');
   await page.locator('#pgSel').fill('4, 6, 9');
   await page.locator('#pgSel').press('Enter');
   await expect(page.locator('#bSaveLbl')).toHaveText('Save 3 pages');
@@ -252,6 +252,6 @@ test('with no pages selected, or in Single page view, Save saves the whole docum
   expect((await inspect(page, await save(page), {})).pages).toHaveLength(10);
   await tile(page, 2).click();
   await page.locator('#vSingle').click();
-  await expect(page.locator('#bSaveLbl')).toHaveText('Save');
+  await expect(page.locator('#bSaveLbl')).toHaveText('Save as');
   expect((await inspect(page, await save(page), {})).pages).toHaveLength(10);
 });

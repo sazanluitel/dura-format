@@ -10,6 +10,7 @@ export const pickedFrom = (f: OpenedFile): PickedFile => ({
   name: f.name,
   size: f.bytes.length,
   origin: f.origin,
+  created: f.created,
   read: async () => f.bytes,
 });
 
@@ -72,6 +73,7 @@ export async function openAny(files: PickedFile[]): Promise<void> {
           name: f.name,
           bytes: await f.read(),
           origin: f.origin,
+          created: f.created,
         })),
       );
       await openDocuments(opened);

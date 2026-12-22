@@ -132,7 +132,7 @@ function onExternalOpen(cb: (files: OpenedFile[]) => void | Promise<void>): void
         const files = paths.length ? await readPaths(paths) : [];
         // A screenshot sent here with "Open in Dura Format" comes the same way.
         const shot = parseOpenedShot(await invoke<ArrayBuffer>('take_screenshot_open'));
-        if (shot) files.push(shot);
+        if (shot) files.push({ ...shot, created: true });
         if (files.length) {
           await cb(files);
           await painted();

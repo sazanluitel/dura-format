@@ -139,7 +139,9 @@ export async function editImage(): Promise<boolean> {
       pxH,
       back: { list: [...imageList()], index: cur.index },
     };
-    const opened = await openDocuments([{ name: pdfNameForImage(cur.source.name), bytes: pdf }], {
+    // A marked-up image saved from a file is a Save as; a screenshot was never saved.
+    const created = cur.source.created;
+    const opened = await openDocuments([{ name: pdfNameForImage(cur.source.name), bytes: pdf, created }], {
       made: true,
       message: 'Mark up the image, then Save a copy',
     });

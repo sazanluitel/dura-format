@@ -25,7 +25,7 @@ import {
   scheduleRefresh,
   resetViews,
 } from './pageView';
-import { addSource, clearSources, hasDocument, type Source } from '../document/sources';
+import { addSource, clearSources, hasDocument, setMadeInApp, type Source } from '../document/sources';
 import { isEncryptedPdf } from '../pdftools/qpdfArgs';
 import { decryptPdf } from '../pdftools/qpdf';
 
@@ -195,6 +195,7 @@ export async function openDocuments(files: OpenedFile[], opts: OpenOptions = {})
     for (const l of loaded) S.pord.push(...addSource(l));
     for (const p of S.pord) S.prot[p] = 0;
     S.name = loaded[0]!.name;
+    setMadeInApp(!!files[0]!.created);
     S.items = [];
     S.strokes = [];
     S.sel = null;

@@ -9,6 +9,8 @@ export interface OpenedFile {
   bytes: Uint8Array;
   /** Missing when the file cannot be found again (a plain browser file input). */
   origin?: FileOrigin;
+  /** Made in the app (a screenshot, Images to PDF), not opened from a saved file: Save, not Save as. */
+  created?: boolean;
 }
 
 /** A picked file that is read only when needed, so picking many photos does not load them all. */
@@ -16,6 +18,8 @@ export interface PickedFile {
   name: string;
   size?: number;
   origin?: FileOrigin;
+  /** See OpenedFile.created. */
+  created?: boolean;
   read(): Promise<Uint8Array>;
 }
 
