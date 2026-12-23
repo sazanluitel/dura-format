@@ -2,7 +2,9 @@
 
 ## Install
 
-1. Run **Dura Format_0.2.0_x64-setup.exe**.
+1. Download **DuraFormat_x64-setup.exe** (always the newest version):
+   https://github.com/sazanluitel/dura-format/releases/latest/download/DuraFormat_x64-setup.exe
+   and run it.
 2. If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**. The warning
    appears because the installer is not code-signed yet.
 3. Follow the steps:
@@ -10,8 +12,7 @@
    - **Choose installation options**: _Only for me_ needs no administrator password. _Anyone who uses
      this computer_ installs to Program Files and asks for one.
    - **Install location**: keep the folder or choose another.
-   - **Start menu folder**: keep "Dura Format".
-   - **Installing**: wait for it to finish.
+   - **Installing**: wait for it to finish. A Start menu shortcut is added.
    - **Finish**: tick **Create desktop shortcut** if you want one, and **Run Dura Format** to start it.
 
 The app opens as a normal window sized to your screen. Maximize it with the window button if you like.
@@ -30,7 +31,14 @@ window.
 
 ## Update
 
-Run the newer setup file. It finds the installed copy and updates it. Your image library is kept.
+From version 0.2.3 the app updates itself. When a new version is out, it downloads it in the background
+and shows **Update to X.Y.Z** at the top right; click it and the app restarts on the new version
+(Windows asks for an administrator password only if it was installed for everyone). Settings > **Updates**
+turns the automatic check off or on, and **Check now** looks at once.
+
+Running a newer setup file by hand also works: it updates the installed copy without asking whether to
+uninstall first, and closes Dura Format if it is open. Your settings, image library and screenshot
+shortcut are kept either way.
 
 ## Screenshots (Alt+A)
 
@@ -56,10 +64,13 @@ Linux Mint 21 and 22).
 
 ## Install
 
+Download **dura-format_amd64.deb** (always the newest version):
+https://github.com/sazanluitel/dura-format/releases/latest/download/dura-format_amd64.deb
+
 Open a terminal in the folder with the file and run:
 
 ```bash
-sudo apt install "./Dura Format_0.2.0_amd64.deb"
+sudo apt install ./dura-format_amd64.deb
 ```
 
 `apt` also installs what the app needs. Dura Format then appears in the app menu and in **Open with**
@@ -83,7 +94,10 @@ clicking a window to take it works only on X11.
 
 ## Update
 
-Install the newer `.deb` the same way; it replaces the old version.
+From version 0.2.3 the app updates itself: click **Update to X.Y.Z** at the top right when it appears,
+enter your password when the system asks, and the app restarts on the new version. Settings > **Updates**
+turns the automatic check off or on. Installing a newer `.deb` by hand the same way also works. Your
+settings and screenshot shortcut are kept.
 
 ## Uninstall
 

@@ -300,7 +300,7 @@ A **Tools** card in the sidebar, above Images. All tools use the same page core 
 Only when the user asks (rule 11 in section 2).
 
 1. Run the checks first: `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e`. Commit before building.
-2. If the user wants a new version number, change it in **both** `package.json` (run `npm version X.Y.Z --no-git-tag-version`, which also updates `package-lock.json`) and `src-tauri/Cargo.toml` (`Cargo.lock` follows on the next cargo run), and the file name in `docs/INSTALL.md`. `tauri.conf.json` reads the version from `package.json`.
+2. If the user wants a new version number, change it in **both** `package.json` (run `npm version X.Y.Z --no-git-tag-version`, which also updates `package-lock.json`) and `src-tauri/Cargo.toml` (`Cargo.lock` follows on the next cargo run). `README.md` and `docs/INSTALL.md` link the fixed-name `releases/latest/download/…` files, so they need no change per version. `tauri.conf.json` reads the version from `package.json`.
 3. Build: `npx tauri build --bundles nsis` (about 5 minutes; runs `npm run build` first). Build **only NSIS**: the MSI lacks the Default apps registration and the image "Open with" entries in `src-tauri/installer/hooks.nsh`. Inno Setup is not used.
 4. Output: `src-tauri/target/release/bundle/nsis/Dura Format_<version>_x64-setup.exe` (about 11 MB). The release profile in `Cargo.toml` is already tuned (LTO, one codegen unit, `opt-level = "s"`, stripped).
 5. Check: `(Get-Item '<setup.exe>').VersionInfo.ProductVersion` shows the new version. Delete older installers in `bundle/nsis/` (and any old `bundle/msi/`) when the user asks to remove old versions.
