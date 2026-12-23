@@ -53,6 +53,16 @@
       }
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDlFRjkyOEJBMDcxQjBGMDYKUldRR0R4c0h1aWo1bnBoUFpoOGdsaHJXMDd1ZUszYldjRFJjUWFUSURheGptT211N0srK25zdlQK",
+      "endpoints": ["https://github.com/sazanluitel/dura-format/releases/latest/download/latest.json"],
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
+      }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": "all",

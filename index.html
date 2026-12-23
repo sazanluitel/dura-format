@@ -292,6 +292,14 @@
               <button id="shotCopyCmd" title="Copy the command">Copy</button>
             </div>
           </div>
+          <div class="defaults updset" id="updRow" hidden>
+            <span>Updates</span>
+            <label class="updauto"
+              ><input type="checkbox" id="updAuto" /> Check for updates automatically</label
+            >
+            <p id="updInfo" aria-live="polite"></p>
+            <button id="updCheck">Check now</button>
+          </div>
         </div>
         <div class="foot">
           <svg viewBox="0 0 24 24">
@@ -465,6 +473,10 @@
             <button role="menuitem" data-f="png">Save as PNG</button>
           </div>
         </span>
+        <button class="upd" data-update hidden title="Install the new version; the app restarts">
+          <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg
+          ><span data-update-label>Update</span>
+        </button>
         <div class="findbar eo" id="findBar" role="search" hidden>
           <svg viewBox="0 0 24 24">
             <circle cx="11" cy="11" r="6.5" />
@@ -494,6 +506,12 @@
             <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
+      </div>
+      <div class="updfloat">
+        <button class="upd" data-update hidden title="Install the new version; the app restarts">
+          <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg
+          ><span data-update-label>Update</span>
+        </button>
       </div>
       <section id="home" class="home" hidden aria-label="Home">
         <div class="hwrap">

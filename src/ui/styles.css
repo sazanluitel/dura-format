@@ -2951,3 +2951,46 @@ body[data-mode='pdf'] #pnl-tools #tMarkup {
   overflow-wrap: anywhere;
   user-select: all;
 }
+
+/* Update ready (desktop app): top right, on Home over the page and otherwise at the end of the top bar. */
+.upd {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  margin-left: 6px;
+  background: var(--acc);
+  border-color: var(--acc);
+  color: #fff;
+  font-weight: 600;
+}
+.upd:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+.upd[hidden] {
+  display: none;
+}
+.upd svg {
+  width: 16px;
+  height: 16px;
+}
+.updfloat {
+  position: absolute;
+  top: 14px;
+  right: 20px;
+  z-index: 11;
+}
+main:not(.home) .updfloat {
+  display: none;
+}
+.updset .updauto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.updset p.warn {
+  color: var(--red);
+}

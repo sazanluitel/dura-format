@@ -52,10 +52,12 @@
   WriteRegStr SHCTX "Software\Classes\${DURA_IMAGE}\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
   !insertmacro DURA_FOR_IMAGE_TYPES DURA_OFFER_IMAGE
   ; Up to 0.2.2 the Start menu shortcut sat in a "Dura Format" folder; it is now at the top level, so
-  ; an update removes the old one (only if it is ours) to avoid two entries.
+  ; an update removes the old one (only if it is ours) to avoid two entries. Only once the new one exists:
+  ; an in-app update (/UPDATE) creates no shortcuts.
   !insertmacro IsShortcutTarget "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
   Pop $0
   ${If} $0 = 1
+  ${AndIf} ${FileExists} "$SMPROGRAMS\${PRODUCTNAME}.lnk"
     !insertmacro UnpinShortcut "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk"
     Delete "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk"
     RMDir "$SMPROGRAMS\${PRODUCTNAME}"

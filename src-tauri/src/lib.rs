@@ -6,6 +6,7 @@ mod default_app;
 mod folder;
 mod link;
 pub mod shot;
+mod update;
 
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_fs::FsExt;
@@ -318,7 +319,9 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         // After fs: restores the files allowed in earlier sessions (only ever ones the user opened).
         .plugin(tauri_plugin_persisted_scope::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Pending::default())
+        .manage(update::Ready::default())
         .manage(Reveal::default())
         .manage(shot::ShotState::default())
         .invoke_handler(tauri::generate_handler![
@@ -340,7 +343,9 @@ pub fn run() {
             shot::shot_open,
             shot::take_screenshot_open,
             shot::shot_settings,
-            shot::shot_configure
+            shot::shot_configure,
+            update::update_prepare,
+            update::update_install
         ])
         .setup(|app| {
             shot::ensure_helper();

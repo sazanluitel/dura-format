@@ -75,3 +75,4 @@ platform.onExternalOpen(async (files, alone) => {
 registerServiceWorker();
 if (isTauri()) void import('./platform/defaultApp').then((m) => m.offerDefaultApps());
 if (isTauri()) void import('./platform/screenshot').then((m) => m.initScreenshotSettings());
+if (isTauri()) void import('./platform/updates').then((m) => m.initUpdates());

@@ -103,9 +103,17 @@ jobs:
         shell: bash
       # tauri.conf.json runs `npm run build` (typecheck + web build) first.
       - run: npx tauri build --bundles ${{ matrix.bundle }}
-      - name: Collect
+      # The app installs an update only with a valid signature from this key (public key in tauri.conf.json),
+      # bound to the version. Without the secret no release is made: an unsigned one could never be installed.
+      - name: Collect and sign
         shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::secret TAURI_SIGNING_PRIVATE_KEY is not set (Settings > Secrets and variables > Actions)"; exit 1
+          fi
           mkdir -p out
           if [ "${{ matrix.bundle }}" = nsis ]; then
             src="src-tauri/target/release/bundle/nsis/Dura Format_${VERSION}_x64-setup.exe"
@@ -119,6 +127,8 @@ jobs:
           fi
           if [ ! -f "$src" ]; then echo "::error::no installer at $src"; ls -R src-tauri/target/release/bundle; exit 1; fi
           cp "$src" "out/$name"
+          npx tauri signer sign --app-version "$VERSION" "out/$name"
+          test -s "out/$name.sig"
           # Fixed name too, so https://github.com/<owner>/<repo>/releases/latest/download/<name> is always the newest.
           cp "$src" "out/$latest"
       - uses: actions/upload-artifact@v4
@@ -138,10 +148,16 @@ jobs:
       VERSION: ${{ needs.plan.outputs.version }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts/release
       - uses: actions/download-artifact@v4
         with:
           path: out
           merge-multiple: true
+      # latest.json: what the installed apps read to find this release (releases/latest/download/latest.json).
+      - name: Update manifest
+        run: node scripts/release/manifest.mjs "$VERSION" "$GITHUB_REPOSITORY" out
       - name: Checksums
         working-directory: out
         run: sha256sum * | tee SHA256SUMS

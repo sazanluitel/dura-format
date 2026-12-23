@@ -18,8 +18,12 @@ tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
 # Keeps files the user opened readable after a restart, so the recent list can reopen them.
 tauri-plugin-persisted-scope = "2"
+# Updates from the GitHub releases, checked against the public key in tauri.conf.json.
+tauri-plugin-updater = "2.14.1"
 
 serde = { version = "1", features = ["derive"] }
+# generate_context! embeds the plugins section of tauri.conf.json as serde_json values.
+serde_json = "1"
 
 [target.'cfg(windows)'.dependencies]
 # Screenshots: shortcut, screen capture, shared memory and clipboard. Microsoft's own bindings, already used by Tauri.
