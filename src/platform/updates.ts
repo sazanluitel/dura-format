@@ -9,8 +9,8 @@ import { hasUnsavedChanges } from '../document/unsaved';
  * Update button appears once it is ready, and installing waits for the user's click.
  */
 export const AUTO_KEY = 'dura.update.auto';
-/** Not at once: the app's start (and the file it was opened for) comes first. */
-export const FIRST_CHECK_MS = 20_000;
+/** Just after start, so the window and the file it was opened for come first. */
+export const FIRST_CHECK_MS = 3_000;
 export const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
 /** On unless the user turned it off. */
