@@ -34,6 +34,7 @@ function syncPanels(): void {
       b.setAttribute('aria-pressed', String(id === panel));
     }
   }
+  syncHomeButton();
   // The pages get narrower or wider, so the page tools may need to tuck in or out.
   onLayoutChange();
   for (const fn of panelListeners) fn(panel);
@@ -132,9 +133,18 @@ export function syncHome(hasDocument: boolean, docName: string): void {
   const back = byId('homeBack');
   back.hidden = !(show && (hasDocument || imageName !== null));
   byId('homeBackName').textContent = imageName ?? docName;
+  syncHomeButton();
+}
+
+/** The rail works like tabs: Home is marked only while Home is shown with no panel over it. */
+export const homeButtonOn = (homeVisible: boolean, openPanel: PanelId | null): boolean =>
+  homeVisible && openPanel === null;
+
+function syncHomeButton(): void {
+  const on = homeButtonOn(byId('main').classList.contains('home'), panel);
   const b = byId<HTMLButtonElement>('rHome');
-  b.classList.toggle('on', show);
-  b.setAttribute('aria-pressed', String(show));
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', String(on));
 }
 
 export function setAnnotateOpen(on: boolean): void {

@@ -205,21 +205,6 @@ select {
 .rail .sp {
   flex: 1;
 }
-.rail .lg {
-  width: 32px;
-  height: 32px;
-  margin-bottom: 10px;
-  border-radius: 8px;
-  background: var(--ink);
-  color: var(--on-ink);
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.rail .lg svg {
-  width: 17px;
-  height: 17px;
-}
 .rb {
   width: 54px;
   height: 52px;

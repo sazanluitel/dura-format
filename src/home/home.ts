@@ -3,7 +3,7 @@ import { platform, type OpenedFile } from '../platform';
 import { onDocumentOpened, onImageOpened, type ImageOpened } from '../events';
 import { hasDocument, sourceList } from '../document/sources';
 import { ui } from '../ui/toolbar';
-import { imageViewOpen, setHomeWanted } from '../ui/shell';
+import { closePanel, imageViewOpen, setHomeWanted } from '../ui/shell';
 import { openAny, openFromHome, pickedFrom } from '../document/openFiles';
 import {
   MAX_RECENT,
@@ -247,9 +247,10 @@ export function initHome(): void {
     ui();
   };
   byId('bOpenEmpty').onclick = () => void openFromHome();
+  // Always goes to Home and closes any open panel; the Back button on Home returns to the document.
   byId('rHome').onclick = () => {
-    if (!hasDocument() && !imageViewOpen()) return;
-    setHomeWanted(!byId('main').classList.contains('home'));
+    closePanel();
+    if (hasDocument() || imageViewOpen()) setHomeWanted(true);
     ui();
   };
   onDocumentOpened((files) => {

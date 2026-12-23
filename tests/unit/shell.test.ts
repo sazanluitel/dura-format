@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appMode, mainView, nextPanel } from '../../src/ui/shell';
+import { appMode, homeButtonOn, mainView, nextPanel } from '../../src/ui/shell';
 
 describe('side panels', () => {
   it('opens the panel that was clicked', () => {
@@ -38,5 +38,13 @@ describe('app mode', () => {
   it('is PDF mode for a PDF, and Home stays Home', () => {
     expect(appMode('pdf', false)).toBe('pdf');
     expect(appMode('home', true)).toBe('home');
+  });
+});
+
+describe('Home rail button', () => {
+  it('is marked only while Home shows with no panel open', () => {
+    expect(homeButtonOn(true, null)).toBe(true);
+    expect(homeButtonOn(true, 'tools')).toBe(false);
+    expect(homeButtonOn(false, null)).toBe(false);
   });
 });

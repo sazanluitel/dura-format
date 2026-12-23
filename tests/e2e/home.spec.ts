@@ -119,3 +119,23 @@ test('Home tool buttons follow the state of the panel tools', async ({ page }) =
   await page.locator('#rHome').click();
   await expect(page.locator('#homeTools button[data-for="tSplit"]')).toBeDisabled();
 });
+
+test('Home is one tab of the rail: a panel takes the mark, and Home closes it', async ({ page }) => {
+  await page.locator('#rTools').click();
+  await expect(page.locator('#rTools')).toHaveClass(/\bon\b/);
+  await expect(page.locator('#rHome')).not.toHaveClass(/\bon\b/);
+  await page.locator('#rHome').click();
+  await expect(page.locator('#panel')).toBeHidden();
+  await expect(page.locator('#rHome')).toHaveClass(/\bon\b/);
+
+  // With a document open, Home goes to Home (and stays there); Back returns to the document.
+  await openPdf(page, fixture('three-pages.pdf'), 3);
+  await page.locator('#rSettings').click();
+  await page.locator('#rHome').click();
+  await expect(page.locator('#panel')).toBeHidden();
+  await expect(page.locator('#home')).toBeVisible();
+  await page.locator('#rHome').click();
+  await expect(page.locator('#home')).toBeVisible();
+  await page.locator('#homeBack').click();
+  await expect(page.locator('.bar')).toBeVisible();
+});
