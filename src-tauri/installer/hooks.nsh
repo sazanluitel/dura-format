@@ -51,14 +51,26 @@
   WriteRegStr SHCTX "Software\Classes\${DURA_IMAGE}\DefaultIcon" "" "$INSTDIR\${MAINBINARYNAME}.exe,0"
   WriteRegStr SHCTX "Software\Classes\${DURA_IMAGE}\shell\open\command" "" '"$INSTDIR\${MAINBINARYNAME}.exe" "%1"'
   !insertmacro DURA_FOR_IMAGE_TYPES DURA_OFFER_IMAGE
+  ; Up to 0.2.2 the Start menu shortcut sat in a "Dura Format" folder; it is now at the top level, so
+  ; an update removes the old one (only if it is ours) to avoid two entries.
+  !insertmacro IsShortcutTarget "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk" "$INSTDIR\${MAINBINARYNAME}.exe"
+  Pop $0
+  ${If} $0 = 1
+    !insertmacro UnpinShortcut "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk"
+    Delete "$SMPROGRAMS\${PRODUCTNAME}\${PRODUCTNAME}.lnk"
+    RMDir "$SMPROGRAMS\${PRODUCTNAME}"
+  ${EndIf}
   ; Tell Explorer the file associations changed, so the new entries show without signing out.
   System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
   ; The screenshot helper's start-up entry (the app adds it when the shortcut is turned on). The
-  ; installer already closed the helper, which is this same program.
-  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Dura Format Screenshot"
+  ; installer already closed the helper, which is this same program. An update keeps it: the entry is
+  ; the user's "shortcut on" setting.
+  ${If} $UpdateMode <> 1
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Dura Format Screenshot"
+  ${EndIf}
   DeleteRegValue SHCTX "Software\Classes\.pdf\OpenWithProgids" "${DURA_PROGID}"
   DeleteRegKey SHCTX "Software\Classes\Applications\${MAINBINARYNAME}.exe"
   !insertmacro DURA_FOR_IMAGE_TYPES DURA_UNOFFER_IMAGE

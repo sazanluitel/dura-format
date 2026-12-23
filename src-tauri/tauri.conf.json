@@ -92,7 +92,7 @@
         "installerIcon": "icons/icon.ico",
         "headerImage": "installer/header.bmp",
         "sidebarImage": "installer/sidebar.bmp",
-        "startMenuFolder": "Dura Format",
+        "template": "installer/installer.nsi",
         "installerHooks": "installer/hooks.nsh",
         "displayLanguageSelector": false
       }
