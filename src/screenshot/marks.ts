@@ -1,4 +1,4 @@
-import { distToSegment, normRect, type Rect } from './geometry';
+import { distToSegment, normRect, type Handle, type Rect } from './geometry';
 
 export type Tool = 'rect' | 'ellipse' | 'arrow' | 'pen' | 'hl' | 'text' | 'mosaic' | 'blur' | 'eraser';
 export type MarkKind = Exclude<Tool, 'eraser'>;
@@ -179,4 +179,129 @@ export function hitMark(m: Mark, x: number, y: number, tol: number, ctx?: Canvas
     case 'blur':
       return x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h;
   }
+}
+
+/** Grips of a selected mark: box handles, `move`, or the two ends of an arrow (`a` start, `b` tip). */
+export type MarkHandle = Handle | 'a' | 'b';
+
+/** Marks drawn as a box: resized by eight handles. */
+const BOXED: ReadonlySet<MarkKind> = new Set(['rect', 'ellipse', 'mosaic', 'blur']);
+
+/** Smallest and largest text after scaling, in screen pixels. */
+export const TEXT_MIN = 8;
+export const TEXT_MAX = 400;
+
+/** Bounds of any mark. Text needs `ctx` to measure; without it a rough box is used. */
+export function markBox(m: Mark, ctx?: CanvasRenderingContext2D): Rect {
+  if (m.kind === 'text') {
+    if (ctx) return textBox(ctx, m);
+    const lines = (m.text ?? '').split('\n').length;
+    return { x: m.pts[0]!, y: m.pts[1]!, w: m.size, h: lines * m.size * 1.25 };
+  }
+  if (m.kind === 'pen' || m.kind === 'hl') {
+    const xs = m.pts.filter((_, i) => i % 2 === 0);
+    const ys = m.pts.filter((_, i) => i % 2 === 1);
+    return normRect(Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+  }
+  return boxOf(m);
+}
+
+/** The eight box handles and where they sit. */
+export function boxHandles(b: Rect): [Handle, number, number][] {
+  const r = b.x + b.w;
+  const bt = b.y + b.h;
+  const cx = b.x + b.w / 2;
+  const cy = b.y + b.h / 2;
+  return [
+    ['nw', b.x, b.y],
+    ['n', cx, b.y],
+    ['ne', r, b.y],
+    ['w', b.x, cy],
+    ['e', r, cy],
+    ['sw', b.x, bt],
+    ['s', cx, bt],
+    ['se', r, bt],
+  ];
+}
+
+const near = (x: number, y: number, hx: number, hy: number, tol: number) => Math.hypot(x - hx, y - hy) <= tol;
+
+/**
+ * The grip of a selected mark under (x, y): a resize handle, an arrow end, or `move` anywhere on the mark;
+ * null when the point misses it.
+ */
+export function markHandleAt(
+  m: Mark,
+  x: number,
+  y: number,
+  tol: number,
+  ctx?: CanvasRenderingContext2D,
+): MarkHandle | null {
+  if (BOXED.has(m.kind)) {
+    for (const [h, hx, hy] of boxHandles(boxOf(m))) if (near(x, y, hx, hy, tol)) return h;
+  } else if (m.kind === 'arrow') {
+    if (near(x, y, m.pts[2]!, m.pts[3]!, tol)) return 'b';
+    if (near(x, y, m.pts[0]!, m.pts[1]!, tol)) return 'a';
+  } else if (m.kind === 'text') {
+    const b = markBox(m, ctx);
+    if (near(x, y, b.x + b.w, b.y + b.h, tol)) return 'se';
+  }
+  return hitMark(m, x, y, tol, ctx) ? 'move' : null;
+}
+
+/** The front-most mark under (x, y), or null. Boxes and circles are hit on their outline only. */
+export function pickMark(
+  marks: readonly Mark[],
+  x: number,
+  y: number,
+  tol: number,
+  ctx?: CanvasRenderingContext2D,
+): number | null {
+  for (let i = marks.length - 1; i >= 0; i--) if (hitMark(marks[i]!, x, y, tol, ctx)) return i;
+  return null;
+}
+
+export function moveMark(m: Mark, dx: number, dy: number): Mark {
+  return { ...m, pts: m.pts.map((v, i) => v + (i % 2 === 0 ? dx : dy)) };
+}
+
+/**
+ * The mark after dragging one of its grips by (dx, dy) from where it started. Boxes flip past the opposite
+ * edge; text scales its font with the corner; pen and highlighter only move.
+ */
+export function resizeMark(
+  start: Mark,
+  h: MarkHandle,
+  dx: number,
+  dy: number,
+  ctx?: CanvasRenderingContext2D,
+): Mark {
+  if (h === 'move') return moveMark(start, dx, dy);
+  const p = [...start.pts];
+  if (start.kind === 'arrow') {
+    const i = h === 'a' ? 0 : h === 'b' ? 2 : -1;
+    if (i < 0) return start;
+    p[i] = p[i]! + dx;
+    p[i + 1] = p[i + 1]! + dy;
+    return { ...start, pts: p };
+  }
+  if (start.kind === 'text') {
+    if (h !== 'se') return start;
+    const b = markBox(start, ctx);
+    const scale = Math.max((b.w + dx) / Math.max(b.w, 1), (b.h + dy) / Math.max(b.h, 1));
+    const size = Math.min(TEXT_MAX, Math.max(TEXT_MIN, start.size * scale));
+    return { ...start, size };
+  }
+  if (!BOXED.has(start.kind) || h === 'a' || h === 'b') return start;
+  const b = boxOf(start);
+  let x1 = b.x;
+  let y1 = b.y;
+  let x2 = b.x + b.w;
+  let y2 = b.y + b.h;
+  if (h.includes('w')) x1 += dx;
+  if (h.includes('e')) x2 += dx;
+  if (h.includes('n')) y1 += dy;
+  if (h.includes('s')) y2 += dy;
+  const r = normRect(x1, y1, x2, y2);
+  return { ...start, pts: [r.x, r.y, r.x + r.w, r.y + r.h] };
 }

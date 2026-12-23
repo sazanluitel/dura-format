@@ -9,7 +9,18 @@ import {
   shotName,
   windowAt,
 } from '../../src/screenshot/geometry';
-import { hitMark, mosaicBlock, type Mark } from '../../src/screenshot/marks';
+import {
+  TEXT_MAX,
+  TEXT_MIN,
+  hitMark,
+  markBox,
+  markHandleAt,
+  mosaicBlock,
+  moveMark,
+  pickMark,
+  resizeMark,
+  type Mark,
+} from '../../src/screenshot/marks';
 import { comboFromKey, describeShot, parseOpenedShot } from '../../src/platform/screenshot';
 
 describe('screenshot selection', () => {
@@ -108,6 +119,58 @@ describe('screenshot marks', () => {
   it('measures distance to a segment, ends included', () => {
     expect(distToSegment(5, 5, 0, 0, 10, 0)).toBe(5);
     expect(distToSegment(-3, 4, 0, 0, 10, 0)).toBe(5);
+  });
+});
+
+describe('adjusting a drawn mark', () => {
+  const mark = (m: Partial<Mark>): Mark => ({
+    kind: 'rect',
+    color: '#f00',
+    size: 4,
+    pts: [0, 0, 100, 50],
+    ...m,
+  });
+  it('moves every point', () => {
+    expect(moveMark(mark({ kind: 'pen', pts: [0, 0, 10, 5] }), 3, -2).pts).toEqual([3, -2, 13, 3]);
+  });
+  it('resizes a box by one handle, flipping past the opposite edge', () => {
+    expect(resizeMark(mark({}), 'se', 20, 10).pts).toEqual([0, 0, 120, 60]);
+    expect(resizeMark(mark({}), 'w', 150, 0).pts).toEqual([100, 0, 150, 50]);
+    expect(resizeMark(mark({ kind: 'ellipse' }), 'n', 0, 10).pts).toEqual([0, 10, 100, 50]);
+  });
+  it('moves one end of an arrow only', () => {
+    const a = mark({ kind: 'arrow' });
+    expect(resizeMark(a, 'b', 10, 10).pts).toEqual([0, 0, 110, 60]);
+    expect(resizeMark(a, 'a', -5, 0).pts).toEqual([-5, 0, 100, 50]);
+  });
+  it('scales text with its corner, within limits', () => {
+    const t = mark({ kind: 'text', size: 20, pts: [10, 10], text: 'Hi' });
+    const h = markBox(t).h;
+    expect(resizeMark(t, 'se', 0, h).size).toBeCloseTo(40);
+    expect(resizeMark(t, 'se', -1000, -1000).size).toBe(TEXT_MIN);
+    expect(resizeMark(t, 'se', 0, 100000).size).toBe(TEXT_MAX);
+  });
+  it('pen and highlighter only move', () => {
+    const p = mark({ kind: 'pen', pts: [0, 0, 10, 10] });
+    expect(resizeMark(p, 'se', 5, 5)).toBe(p);
+  });
+  it('finds the grip under the pointer for each kind', () => {
+    expect(markHandleAt(mark({}), 100, 50, 4)).toBe('se');
+    expect(markHandleAt(mark({}), 50, 0, 4)).toBe('n');
+    expect(markHandleAt(mark({}), 30, 0, 4)).toBe('move');
+    expect(markHandleAt(mark({}), 50, 25, 4)).toBeNull();
+    expect(markHandleAt(mark({ kind: 'arrow' }), 99, 49, 4)).toBe('b');
+    expect(markHandleAt(mark({ kind: 'arrow' }), 1, 1, 4)).toBe('a');
+    expect(markHandleAt(mark({ kind: 'arrow' }), 50, 25, 4)).toBe('move');
+    expect(markHandleAt(mark({ kind: 'mosaic' }), 50, 25, 4)).toBe('move');
+    expect(markHandleAt(mark({ kind: 'pen', pts: [0, 0, 10, 0] }), 5, 1, 3)).toBe('move');
+  });
+  it('picks the front-most mark, and boxes only by their outline', () => {
+    const marks = [mark({}), mark({ pts: [50, 0, 150, 50] })];
+    expect(pickMark(marks, 100, 25, 3)).toBe(0);
+    expect(pickMark(marks, 50, 25, 3)).toBe(1);
+    expect(pickMark(marks, 75, 25, 3)).toBeNull();
+    expect(pickMark([...marks, mark({ kind: 'mosaic', pts: [60, 10, 90, 40] })], 75, 25, 3)).toBe(2);
   });
 });
 

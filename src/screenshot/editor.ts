@@ -12,7 +12,21 @@ import {
   type Handle,
   type Rect,
 } from './geometry';
-import { drawMark, hitMark, type Mark, type MarkKind, type Tool } from './marks';
+import {
+  boxHandles,
+  boxOf,
+  drawMark,
+  hitMark,
+  markBox,
+  markHandleAt,
+  moveMark,
+  pickMark,
+  resizeMark,
+  type Mark,
+  type MarkHandle,
+  type MarkKind,
+  type Tool,
+} from './marks';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -61,11 +75,25 @@ const undoStack: Mark[][] = [];
 const redoStack: Mark[][] = [];
 let pointer: { x: number; y: number } | null = null;
 let busy = false;
+/** The mark selected for moving, resizing or restyling (index into `marks`). */
+let active: number | null = null;
+/** The text mark open in the text box; it is left out of the picture while it is edited. */
+let editing: number | null = null;
 
 type Drag =
   | { type: 'select'; x: number; y: number; moved: boolean }
   | { type: 'resize'; handle: Handle; start: Rect; x: number; y: number }
-  | { type: 'draw'; mark: Mark };
+  | { type: 'draw'; mark: Mark }
+  | {
+      type: 'mark';
+      index: number;
+      handle: MarkHandle;
+      start: Mark;
+      before: Mark[];
+      x: number;
+      y: number;
+      moved: boolean;
+    };
 let drag: Drag | null = null;
 let textAt: { x: number; y: number; size: number; color: string } | null = null;
 
@@ -87,9 +115,27 @@ function message(text: string): void {
 function rebuild(): void {
   const ctx = committed.getContext('2d')!;
   ctx.drawImage(original, 0, 0);
-  for (const m of marks) drawMark(ctx, m, k);
+  marks.forEach((m, i) => {
+    if (i !== editing) drawMark(ctx, m, k);
+  });
   paintShot();
 }
+
+let rebuildQueued = false;
+/** While a mark is dragged: at most once a frame, since mosaic and blur redraw from the picture. */
+function rebuildSoon(): void {
+  if (rebuildQueued) return;
+  rebuildQueued = true;
+  requestAnimationFrame(() => {
+    rebuildQueued = false;
+    rebuild();
+  });
+}
+
+const measure = (): CanvasRenderingContext2D => committed.getContext('2d')!;
+/** Hit distance in screen pixels: about 6 view pixels at any scaling. */
+const reach = (): number => 6 * k;
+const styledKind = (kind: MarkKind): boolean => kind !== 'mosaic' && kind !== 'blur';
 
 /** The screen as it will be saved, plus the mark being drawn right now. */
 function paintShot(): void {
@@ -134,8 +180,10 @@ function paintUi(): void {
     ctx.lineWidth = sel ? 1.5 : 3;
     ctx.strokeRect(v.x, v.y, v.w, v.h);
     label(ctx, `${area.w} × ${area.h}`, v.x, v.y);
-    if (sel && phase === 'edit' && !tool) handles(ctx, v);
+    if (sel && phase === 'edit') handles(ctx, v);
   }
+  const m = active !== null && active !== editing ? marks[active] : undefined;
+  if (m && phase === 'edit' && drag?.type !== 'draw') markGrips(ctx, m);
   const showLoupe = pointer && (phase === 'pick' || drag?.type === 'select' || drag?.type === 'resize');
   if (showLoupe) loupe(ctx, pointer!.x, pointer!.y, vw, vh);
 }
@@ -173,6 +221,51 @@ function handles(ctx: CanvasRenderingContext2D, v: Rect): void {
     ctx.fill();
     ctx.stroke();
   }
+}
+
+/** The selected mark's outline and grips, in view pixels. They are on the UI layer, never in the picture. */
+function markGrips(ctx: CanvasRenderingContext2D, m: Mark): void {
+  ctx.save();
+  ctx.strokeStyle = ACCENT;
+  ctx.lineWidth = 1;
+  if (m.kind === 'arrow') {
+    ctx.fillStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    for (const i of [0, 2]) {
+      ctx.beginPath();
+      ctx.arc(m.pts[i]! / k, m.pts[i + 1]! / k, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else if (m.kind === 'text' || m.kind === 'pen' || m.kind === 'hl') {
+    const v = viewRect(markBox(m, measure()));
+    const pad = 3;
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(v.x - pad, v.y - pad, v.w + pad * 2, v.h + pad * 2);
+    ctx.setLineDash([]);
+    if (m.kind === 'text') {
+      ctx.fillStyle = '#fff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(v.x + v.w, v.y + v.h, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+  } else {
+    const v = viewRect(boxOf(m));
+    ctx.setLineDash([4, 3]);
+    ctx.strokeRect(v.x, v.y, v.w, v.h);
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#fff';
+    ctx.lineWidth = 1.5;
+    for (const [, x, y] of boxHandles(v)) {
+      ctx.beginPath();
+      ctx.rect(x - 3.5, y - 3.5, 7, 7);
+      ctx.fill();
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
 }
 
 /** Zoomed pixels around the pointer, with its position and colour, for exact edges. */
@@ -237,8 +330,12 @@ function placeToolbar(): void {
   const p = placeBar(v, bar.offsetWidth, bar.offsetHeight, window.innerWidth, window.innerHeight);
   bar.style.left = `${p.x}px`;
   bar.style.top = `${p.y}px`;
-  // Mosaic and blur have one fixed strength and no colour; the eraser has neither.
-  const styled = tool !== null && tool !== 'eraser' && tool !== 'mosaic' && tool !== 'blur';
+  // Mosaic and blur have one fixed strength and no colour; the eraser has neither. A selected mark shows
+  // its options too, so it can be recoloured or resized without picking a tool.
+  const selected = active !== null ? marks[active] : undefined;
+  const styled =
+    (tool !== null && tool !== 'eraser' && styledKind(tool)) ||
+    (selected !== undefined && styledKind(selected.kind));
   opts.hidden = !styled;
   if (styled) {
     const below = p.y >= v.y + v.h;
@@ -277,13 +374,68 @@ const HANDLE_CURSORS: Record<Handle, string> = {
   move: 'move',
 };
 
+const GRIP_CURSORS: Record<MarkHandle, string> = { ...HANDLE_CURSORS, a: 'crosshair', b: 'crosshair' };
+
 function cursorFor(p: { x: number; y: number } | null): string {
   if (phase === 'pick' || !sel || !p) return 'crosshair';
-  if (tool === 'text') return 'text';
   if (tool === 'eraser') return 'pointer';
-  if (tool) return 'crosshair';
+  const ix = p.x * k;
+  const iy = p.y * k;
+  const m = active !== null ? marks[active] : undefined;
+  const grip = m ? markHandleAt(m, ix, iy, reach(), measure()) : null;
+  if (grip) return tool === 'text' && m?.kind === 'text' && grip === 'move' ? 'text' : GRIP_CURSORS[grip];
+  const hit = pickMark(marks, ix, iy, reach(), measure());
+  if (hit !== null) return tool === 'text' && marks[hit]!.kind === 'text' ? 'text' : 'move';
   const h = handleAt(viewRect(sel), p.x, p.y, 6);
+  if (h && h !== 'move') return HANDLE_CURSORS[h];
+  if (tool === 'text') return 'text';
+  if (tool) return 'crosshair';
   return h ? HANDLE_CURSORS[h] : marks.length ? 'default' : 'crosshair';
+}
+
+function select(index: number | null): void {
+  if (active === index) return;
+  active = index;
+  syncButtons();
+  paintUiSoon();
+}
+
+/** Changes the selected mark's colour or size: one undo step. Text being typed takes it when committed. */
+function restyle(patch: Partial<Pick<Mark, 'color' | 'size'>>): void {
+  if (textAt) {
+    Object.assign(textAt, patch);
+    const t = $<HTMLTextAreaElement>('txt');
+    t.style.color = textAt.color;
+    t.style.fontSize = `${textAt.size / k}px`;
+    fitText();
+    return;
+  }
+  const m = active !== null ? marks[active] : undefined;
+  if (!m || !styledKind(m.kind)) return;
+  const next = { ...m, ...patch };
+  if (next.color === m.color && next.size === m.size) return;
+  const i = active!;
+  change(marks.map((x, j) => (j === i ? next : x)));
+  rebuild();
+  paintUiSoon();
+}
+
+function removeActive(): void {
+  if (active === null) return;
+  const i = active;
+  active = null;
+  change(marks.filter((_, j) => j !== i));
+  rebuild();
+  paintUiSoon();
+}
+
+function nudge(dx: number, dy: number): void {
+  const m = active !== null ? marks[active] : undefined;
+  if (!m) return;
+  const i = active!;
+  change(marks.map((x, j) => (j === i ? moveMark(m, dx, dy) : x)));
+  rebuild();
+  paintUiSoon();
 }
 
 function setTool(t: Tool | null): void {
@@ -302,6 +454,7 @@ function change(next: Mark[]): void {
 
 function undo(): void {
   commitText();
+  active = null;
   const prev = undoStack.pop();
   if (!prev) return;
   redoStack.push(marks);
@@ -311,6 +464,8 @@ function undo(): void {
 }
 
 function redo(): void {
+  commitText();
+  active = null;
   const next = redoStack.pop();
   if (!next) return;
   undoStack.push(marks);
@@ -325,19 +480,34 @@ function addMark(m: Mark): void {
   paintShot();
 }
 
-function startText(x: number, y: number): void {
-  const size = sizeFor('text');
-  textAt = { x, y, size, color };
+/** Opens the text box: empty for new text, or holding a text mark to edit (`index`). */
+function startText(x: number, y: number, index: number | null = null): void {
+  const old = index !== null ? marks[index] : undefined;
+  const size = old?.size ?? sizeFor('text');
+  const textColor = old?.color ?? color;
+  textAt = { x, y, size, color: textColor };
+  editing = old ? index : null;
+  if (old) {
+    active = index;
+    rebuild();
+  }
   const t = $<HTMLTextAreaElement>('txt');
-  t.value = '';
+  t.value = old?.text ?? '';
   t.style.left = `${x / k}px`;
   t.style.top = `${y / k}px`;
   t.style.fontSize = `${size / k}px`;
-  t.style.color = color;
+  t.style.color = textColor;
   t.style.width = '40px';
   t.style.height = `${(size / k) * 1.3}px`;
   t.hidden = false;
+  if (old) fitText();
   t.focus();
+  paintUiSoon();
+}
+
+function editText(index: number): void {
+  const m = marks[index]!;
+  startText(m.pts[0]!, m.pts[1]!, index);
 }
 
 function fitText(): void {
@@ -353,14 +523,36 @@ function commitText(): void {
   if (!textAt || t.hidden) return;
   const text = t.value.replace(/\s+$/, '');
   const at = textAt;
+  const index = editing;
   textAt = null;
+  editing = null;
   t.hidden = true;
-  if (text) addMark({ kind: 'text', color: at.color, size: at.size, pts: [at.x, at.y], text });
+  if (index !== null) {
+    const old = marks[index]!;
+    if (!text) {
+      active = null;
+      change(marks.filter((_, j) => j !== index));
+    } else if (text !== old.text || at.color !== old.color || at.size !== old.size)
+      change(marks.map((m, j) => (j === index ? { ...old, text, color: at.color, size: at.size } : m)));
+    rebuild();
+    syncButtons();
+    paintUiSoon();
+    return;
+  }
+  if (text) {
+    addMark({ kind: 'text', color: at.color, size: at.size, pts: [at.x, at.y], text });
+    select(marks.length - 1);
+  }
 }
 
 function cancelText(): void {
   textAt = null;
   $('txt').hidden = true;
+  if (editing !== null) {
+    editing = null;
+    rebuild();
+    paintUiSoon();
+  }
 }
 
 function selectArea(r: Rect): void {
@@ -373,6 +565,7 @@ function selectArea(r: Rect): void {
 
 function backToPick(): void {
   commitText();
+  active = null;
   sel = null;
   phase = 'pick';
   tool = null;
@@ -392,19 +585,50 @@ function onDown(e: PointerEvent): void {
     return;
   }
   if (!sel) return;
-  if (tool === 'text') {
-    if (contains(sel, p.x, p.y)) startText(p.x, p.y);
-    return;
-  }
   if (tool === 'eraser') {
-    const ctx = committed.getContext('2d')!;
+    active = null;
+    const ctx = measure();
     for (let i = marks.length - 1; i >= 0; i--) {
-      if (hitMark(marks[i]!, p.x, p.y, 6 * k, ctx)) {
+      if (hitMark(marks[i]!, p.x, p.y, reach(), ctx)) {
         change(marks.filter((_, j) => j !== i));
         rebuild();
         return;
       }
     }
+    return;
+  }
+  // A mark under the pointer comes first: the selected one's grips, then any mark (front-most).
+  const current = active !== null ? marks[active] : undefined;
+  const grip = current ? markHandleAt(current, p.x, p.y, reach(), measure()) : null;
+  const hit = grip ? active : pickMark(marks, p.x, p.y, reach(), measure());
+  if (hit !== null) {
+    const m = marks[hit]!;
+    if (tool === 'text' && m.kind === 'text' && (grip ?? 'move') === 'move') {
+      editText(hit);
+      return;
+    }
+    select(hit);
+    drag = {
+      type: 'mark',
+      index: hit,
+      handle: grip ?? 'move',
+      start: m,
+      before: marks,
+      x: p.x,
+      y: p.y,
+      moved: false,
+    };
+    return;
+  }
+  select(null);
+  // The area's own handles work with a tool picked too; inside it, the tool draws.
+  const areaGrip = handleAt(sel, p.x, p.y, reach());
+  if (tool && areaGrip && areaGrip !== 'move') {
+    drag = { type: 'resize', handle: areaGrip, start: sel, x: p.x, y: p.y };
+    return;
+  }
+  if (tool === 'text') {
+    if (contains(sel, p.x, p.y)) startText(p.x, p.y);
     return;
   }
   if (tool) {
@@ -414,7 +638,7 @@ function onDown(e: PointerEvent): void {
     paintShot();
     return;
   }
-  const h = handleAt(sel, p.x, p.y, 6 * k);
+  const h = areaGrip;
   if (h) drag = { type: 'resize', handle: h, start: sel, x: p.x, y: p.y };
   // Outside the selection with nothing drawn yet: start again.
   else if (!marks.length) {
@@ -441,6 +665,13 @@ function onMove(e: PointerEvent): void {
   } else if (drag.type === 'resize') {
     sel = resizeRect(drag.start, drag.handle, p.x - drag.x, p.y - drag.y, W, H);
     placeToolbar();
+  } else if (drag.type === 'mark') {
+    if (!drag.moved && Math.hypot(p.x - drag.x, p.y - drag.y) < 2 * k) return;
+    drag.moved = true;
+    const { index } = drag;
+    const next = resizeMark(drag.start, drag.handle, p.x - drag.x, p.y - drag.y, measure());
+    marks = marks.map((m, j) => (j === index ? next : m));
+    rebuildSoon();
   } else {
     const m = drag.mark;
     if (m.kind === 'pen' || m.kind === 'hl') {
@@ -476,12 +707,24 @@ function onUp(e: PointerEvent): void {
     }
   } else if (d.type === 'resize') {
     syncButtons();
+  } else if (d.type === 'mark') {
+    if (d.moved) {
+      // One undo step for the whole drag.
+      undoStack.push(d.before);
+      redoStack.length = 0;
+      rebuild();
+      syncButtons();
+    }
   } else {
     const m = d.mark;
     const box = normRect(m.pts[0]!, m.pts[1]!, m.pts[2] ?? m.pts[0]!, m.pts[3] ?? m.pts[1]!);
     const tiny = m.kind !== 'pen' && m.kind !== 'hl' && Math.max(box.w, box.h) < 3 * k;
     if (tiny) paintShot();
-    else addMark(m);
+    else {
+      addMark(m);
+      // Stays selected, so it can be moved, resized or recoloured straight away.
+      select(marks.length - 1);
+    }
   }
   paintUiSoon();
 }
@@ -560,7 +803,17 @@ function onKey(e: KeyboardEvent): void {
   }
   const mod = e.ctrlKey || e.metaKey;
   const key = e.key.toLowerCase();
-  if (e.key === 'Escape') void close();
+  const step = (e.shiftKey ? 10 : 1) * k;
+  const arrows: Record<string, [number, number]> = {
+    ArrowLeft: [-step, 0],
+    ArrowRight: [step, 0],
+    ArrowUp: [0, -step],
+    ArrowDown: [0, step],
+  };
+  if (e.key === 'Escape' && active !== null) select(null);
+  else if (e.key === 'Escape') void close();
+  else if ((e.key === 'Delete' || e.key === 'Backspace') && active !== null) removeActive();
+  else if (arrows[e.key] && active !== null && !mod) nudge(...arrows[e.key]!);
   else if (e.key === 'Enter' && phase === 'edit') {
     if ((e.target as HTMLElement).closest('button')) return;
     void done();
@@ -584,7 +837,10 @@ function wire(): void {
   });
   ui.addEventListener('dblclick', (e) => {
     const p = toImage(e);
-    if (phase === 'edit' && sel && !tool && contains(sel, p.x, p.y)) void done();
+    if (phase !== 'edit' || !sel) return;
+    const hit = pickMark(marks, p.x, p.y, reach(), measure());
+    if (hit !== null && marks[hit]!.kind === 'text') editText(hit);
+    else if (hit === null && !tool && contains(sel, p.x, p.y)) void done();
   });
   // Right-click: back to choosing the area, or leave if nothing is chosen.
   addEventListener('contextmenu', (e) => {
@@ -605,12 +861,16 @@ function wire(): void {
     b.style.background = b.dataset.color!;
     b.onclick = () => {
       color = b.dataset.color!;
+      restyle({ color });
       syncButtons();
     };
   });
   document.querySelectorAll<HTMLElement>('#sizes button').forEach((b) => {
     b.onclick = () => {
       sizeIndex = Number(b.dataset.size);
+      const m = active !== null ? marks[active] : undefined;
+      if (textAt) restyle({ size: sizeFor('text') });
+      else if (m) restyle({ size: sizeFor(m.kind) });
       syncButtons();
     };
   });

@@ -176,3 +176,120 @@ test('right-click goes back to choosing the area', async ({ page }) => {
   await page.mouse.click(600, 600, { button: 'right' });
   await expect.poll(() => calls(page)).toContain('close');
 });
+
+const isRed = ([r, g]: number[]) => r! > 200 && g! < 90;
+
+/** Red pixels in the whole copy. */
+const redCount = (page: Page) =>
+  page.evaluate(() => {
+    const c = (window as unknown as { __copy: { rgba: number[] } }).__copy;
+    let n = 0;
+    for (let i = 0; i < c.rgba.length; i += 4) if (c.rgba[i]! > 200 && c.rgba[i + 1]! < 90) n++;
+    return n;
+  });
+
+async function copyNow(page: Page): Promise<void> {
+  const before = (await calls(page)).filter((c) => c.startsWith('copy')).length;
+  await page.keyboard.press('Control+c');
+  await expect
+    .poll(async () => (await calls(page)).filter((c) => c.startsWith('copy')).length)
+    .toBe(before + 1);
+}
+
+test('a drawn rectangle stays selected and can be dragged; undo puts it back', async ({ page }) => {
+  await selectArea(page);
+  await page.keyboard.press('r');
+  await drag(page, 150, 150, 250, 250);
+  // Drag its left side (not the middle handle) 100 view pixels to the right.
+  await drag(page, 150, 170, 250, 170);
+  await copyNow(page);
+  expect(isRed(await copied(page, 100, 200))).toBe(false);
+  expect(isRed(await copied(page, 300, 200))).toBe(true);
+  await page.keyboard.press('Control+z');
+  await copyNow(page);
+  expect(isRed(await copied(page, 100, 200))).toBe(true);
+});
+
+test('a corner handle resizes the selected rectangle', async ({ page }) => {
+  await selectArea(page);
+  await page.keyboard.press('r');
+  await drag(page, 150, 150, 250, 250);
+  await drag(page, 250, 250, 300, 280);
+  await copyNow(page);
+  // The right side moved from view x 250 to 300 (copy x 300 to 400).
+  expect(isRed(await copied(page, 300, 200))).toBe(false);
+  expect(isRed(await copied(page, 400, 200))).toBe(true);
+});
+
+test('a colour clicked while a mark is selected recolours it', async ({ page }) => {
+  await selectArea(page);
+  await page.keyboard.press('r');
+  await drag(page, 150, 150, 250, 250);
+  await page.locator('#colors button[data-color="#43a047"]').click();
+  await copyNow(page);
+  const [r, g] = await copied(page, 100, 200);
+  expect(g).toBeGreaterThan(120);
+  expect(r).toBeLessThan(120);
+});
+
+test('dragging an arrow end moves that end only', async ({ page }) => {
+  await selectArea(page);
+  await page.keyboard.press('a');
+  await drag(page, 150, 200, 250, 200);
+  await drag(page, 250, 200, 250, 280);
+  await copyNow(page);
+  // The start stays; the old middle is empty; the new line passes view (200, 240).
+  expect(isRed(await copied(page, 102, 200))).toBe(true);
+  expect(isRed(await copied(page, 200, 200))).toBe(false);
+  expect(isRed(await copied(page, 200, 280))).toBe(true);
+});
+
+test('double-clicking text edits it, and its corner makes it bigger', async ({ page }) => {
+  await selectArea(page);
+  await page.keyboard.press('t');
+  await page.mouse.click(150, 150);
+  await page.keyboard.type('Hi');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('t');
+  await page.mouse.dblclick(156, 160);
+  await expect(page.locator('#txt')).toBeVisible();
+  await expect(page.locator('#txt')).toHaveValue('Hi');
+  await page.keyboard.press('End');
+  await page.keyboard.type('!!');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#txt')).toBeHidden();
+  await copyNow(page);
+  const small = await redCount(page);
+  // The text box's bottom right corner, measured with the editor's font (22 view px at 200%).
+  const w = await page.evaluate(() => {
+    const ctx = document.createElement('canvas').getContext('2d')!;
+    ctx.font = '44px Inter, "Segoe UI", "Nirmala UI", sans-serif';
+    return ctx.measureText('Hi!!').width / 2;
+  });
+  await drag(page, 150 + w, 150 + 27.5, 150 + w * 2, 150 + 55);
+  await copyNow(page);
+  expect(await redCount(page)).toBeGreaterThan(small * 2);
+});
+
+test('Esc first lets go of the mark; Delete removes a selected mark', async ({ page }) => {
+  await selectArea(page);
+  await page.keyboard.press('r');
+  await drag(page, 150, 150, 250, 250);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#bar')).toBeVisible();
+  expect(await calls(page)).not.toContain('close');
+  await page.mouse.click(150, 170);
+  await page.keyboard.press('Delete');
+  await copyNow(page);
+  const [r, g, b] = await copied(page, 100, 200);
+  expect(r === g && g === b).toBe(true);
+});
+
+test('with a tool picked, the area edge still resizes the area', async ({ page }) => {
+  await selectArea(page);
+  await page.keyboard.press('r');
+  await drag(page, 400, 200, 450, 200);
+  await copyNow(page);
+  expect(await calls(page)).toContain('copy 700x400');
+  expect(await redCount(page)).toBe(0);
+});
