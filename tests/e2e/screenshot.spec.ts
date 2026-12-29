@@ -293,3 +293,46 @@ test('with a tool picked, the area edge still resizes the area', async ({ page }
   expect(await calls(page)).toContain('copy 700x400');
   expect(await redCount(page)).toBe(0);
 });
+
+const boxOf = async (page: Page, id: string) => (await page.locator(id).boundingBox())!;
+
+async function dragBar(page: Page, x: number, y: number): Promise<void> {
+  const g = await boxOf(page, '#grip');
+  await drag(page, g.x + g.width / 2, g.y + g.height / 2, x, y);
+}
+
+test('the toolbar can be dragged away, stays on screen, and double-click puts it back', async ({ page }) => {
+  await page.keyboard.press('f');
+  const home = await boxOf(page, '#bar');
+  await dragBar(page, 200, 100);
+  const moved = await boxOf(page, '#bar');
+  expect(moved.y).toBeLessThan(120);
+  // What was under the toolbar can now be drawn on.
+  await page.keyboard.press('r');
+  await expect(page.locator('#opts')).toBeVisible();
+  await drag(page, home.x + 50, home.y + 5, home.x + 150, home.y + 35);
+  expect(await boxOf(page, '#bar')).toEqual(moved);
+  await dragBar(page, 1279, 799);
+  const corner = await boxOf(page, '#bar');
+  expect(corner.x + corner.width).toBeLessThanOrEqual(1280);
+  expect(corner.y + corner.height).toBeLessThanOrEqual(800);
+  const opts = await boxOf(page, '#opts');
+  expect(opts.y + opts.height).toBeLessThanOrEqual(corner.y);
+  await page.locator('#grip').dblclick();
+  expect(await boxOf(page, '#bar')).toEqual(home);
+  await copyNow(page);
+  expect(await calls(page)).toContain('copy 2560x1600');
+  expect(await redCount(page)).toBeGreaterThan(0);
+});
+
+test('the full screen button takes the whole screen, and again returns to the area', async ({ page }) => {
+  await selectArea(page);
+  await page.locator('#fullB').click();
+  await expect(page.locator('#fullB')).toHaveAttribute('aria-pressed', 'true');
+  await copyNow(page);
+  expect(await calls(page)).toContain('copy 2560x1600');
+  await page.locator('#fullB').click();
+  await expect(page.locator('#fullB')).toHaveAttribute('aria-pressed', 'false');
+  await copyNow(page);
+  expect(await calls(page)).toContain('copy 600x400');
+});

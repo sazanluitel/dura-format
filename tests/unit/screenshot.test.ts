@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  clampBar,
   clampRect,
   distToSegment,
   handleAt,
   parsePicture,
   placeBar,
+  placeOptions,
   resizeRect,
   shotName,
   windowAt,
@@ -60,6 +62,17 @@ describe('screenshot selection', () => {
     const full = placeBar({ x: 0, y: 0, w: 1280, h: 800 }, 300, 40, 1280, 800);
     expect(full.y).toBe(800 - 40 - 8);
     expect(placeBar({ x: 0, y: 100, w: 50, h: 50 }, 300, 40, 1280, 800).x).toBe(8);
+  });
+  it('keeps a dragged toolbar on the screen', () => {
+    expect(clampBar({ x: 50, y: 60 }, 300, 40, 1280, 800)).toEqual({ x: 50, y: 60 });
+    expect(clampBar({ x: -20, y: -5 }, 300, 40, 1280, 800)).toEqual({ x: 0, y: 0 });
+    expect(clampBar({ x: 5000, y: 5000 }, 300, 40, 1280, 800)).toEqual({ x: 980, y: 760 });
+  });
+  it('puts the options on the preferred side of the toolbar, or the other when they do not fit', () => {
+    expect(placeOptions(300, 40, 40, 800, true)).toBe(346);
+    expect(placeOptions(300, 40, 40, 800, false)).toBe(254);
+    expect(placeOptions(750, 40, 40, 800, true)).toBe(704);
+    expect(placeOptions(10, 40, 40, 800, false)).toBe(56);
   });
 });
 

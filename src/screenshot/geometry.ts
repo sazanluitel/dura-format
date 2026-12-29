@@ -92,6 +92,36 @@ export function placeBar(
   return { x, y: Math.max(gap, y) };
 }
 
+/** Where a toolbar the user dragged goes: where they put it, but never off the screen. */
+export function clampBar(
+  at: { x: number; y: number },
+  barW: number,
+  barH: number,
+  viewW: number,
+  viewH: number,
+): { x: number; y: number } {
+  return {
+    x: Math.max(0, Math.min(viewW - barW, at.x)),
+    y: Math.max(0, Math.min(viewH - barH, at.y)),
+  };
+}
+
+/** Top of the colour and size row: on the preferred side of the toolbar, else the other if only that fits. */
+export function placeOptions(
+  barY: number,
+  barH: number,
+  optsH: number,
+  viewH: number,
+  preferBelow: boolean,
+  gap = 6,
+): number {
+  const above = barY - optsH - gap;
+  const below = barY + barH + gap;
+  const fitsBelow = below + optsH <= viewH;
+  if (preferBelow) return fitsBelow || above < 0 ? below : above;
+  return above >= 0 || !fitsBelow ? above : below;
+}
+
 const pad = (n: number): string => String(n).padStart(2, '0');
 
 /** "Screenshot 2026-12-18 143005.png": sorts by time and has no characters Windows refuses. */

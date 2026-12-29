@@ -1,11 +1,13 @@
 import { bridge, type ShotBridge } from './bridge';
 import {
+  clampBar,
   clampRect,
   contains,
   handleAt,
   normRect,
   parsePicture,
   placeBar,
+  placeOptions,
   resizeRect,
   shotName,
   windowAt,
@@ -79,6 +81,13 @@ let busy = false;
 let active: number | null = null;
 /** The text mark open in the text box; it is left out of the picture while it is edited. */
 let editing: number | null = null;
+
+/** Where the user dragged the toolbar (view pixels); null keeps it next to the area. */
+let barAt: { x: number; y: number } | null = null;
+/** Pointer position inside the toolbar while it is dragged. */
+let barGrab: { x: number; y: number } | null = null;
+/** The area to return to when full screen is switched off. */
+let beforeFull: Rect | null = null;
 
 type Drag =
   | { type: 'select'; x: number; y: number; moved: boolean }
@@ -318,6 +327,12 @@ function loupe(ctx: CanvasRenderingContext2D, px: number, py: number, vw: number
   ctx.restore();
 }
 
+/** Toolbar and view sizes. Rounded up: offsetWidth rounds down, which let the bar stick out by part of a pixel. */
+function barSpace(): [number, number, number, number] {
+  const r = $('bar').getBoundingClientRect();
+  return [Math.ceil(r.width), Math.ceil(r.height), window.innerWidth, window.innerHeight];
+}
+
 function placeToolbar(): void {
   const bar = $('bar');
   const opts = $('opts');
@@ -327,7 +342,8 @@ function placeToolbar(): void {
     return;
   }
   const v = viewRect(sel!);
-  const p = placeBar(v, bar.offsetWidth, bar.offsetHeight, window.innerWidth, window.innerHeight);
+  const size = barSpace();
+  const p = barAt ? clampBar(barAt, ...size) : placeBar(v, ...size);
   bar.style.left = `${p.x}px`;
   bar.style.top = `${p.y}px`;
   // Mosaic and blur have one fixed strength and no colour; the eraser has neither. A selected mark shows
@@ -338,9 +354,10 @@ function placeToolbar(): void {
     (selected !== undefined && styledKind(selected.kind));
   opts.hidden = !styled;
   if (styled) {
-    const below = p.y >= v.y + v.h;
+    const below = barAt !== null || p.y >= v.y + v.h;
+    const top = placeOptions(p.y, bar.offsetHeight, opts.offsetHeight, window.innerHeight, below);
     opts.style.left = `${p.x}px`;
-    opts.style.top = below ? `${p.y + bar.offsetHeight + 6}px` : `${p.y - opts.offsetHeight - 6}px`;
+    opts.style.top = `${top}px`;
   }
 }
 
@@ -356,6 +373,9 @@ function syncButtons(): void {
   document
     .querySelectorAll<HTMLElement>('#sizes button')
     .forEach((b) => b.classList.toggle('on', Number(b.dataset.size) === sizeIndex));
+  const full = isFullScreen();
+  $('fullB').classList.toggle('on', full);
+  $('fullB').setAttribute('aria-pressed', String(full));
   $<HTMLButtonElement>('undo').disabled = !undoStack.length;
   $<HTMLButtonElement>('redo').disabled = !redoStack.length;
   ui.style.cursor = cursorFor(pointer);
@@ -563,8 +583,26 @@ function selectArea(r: Rect): void {
   paintUiSoon();
 }
 
+const isFullScreen = (): boolean => sel !== null && sel.w === W && sel.h === H;
+
+/** Takes the whole screen; a second press returns to the area chosen before. Marks stay. */
+function toggleFullScreen(): void {
+  if (busy || drag) return;
+  if (!isFullScreen()) {
+    beforeFull = sel;
+    selectArea({ x: 0, y: 0, w: W, h: H });
+  } else if (beforeFull) selectArea(beforeFull);
+}
+
+/** A newly chosen area starts with the toolbar next to it again. */
+function forgetLayout(): void {
+  barAt = null;
+  beforeFull = null;
+}
+
 function backToPick(): void {
   commitText();
+  forgetLayout();
   active = null;
   sel = null;
   phase = 'pick';
@@ -642,6 +680,7 @@ function onDown(e: PointerEvent): void {
   if (h) drag = { type: 'resize', handle: h, start: sel, x: p.x, y: p.y };
   // Outside the selection with nothing drawn yet: start again.
   else if (!marks.length) {
+    forgetLayout();
     sel = null;
     phase = 'pick';
     syncButtons();
@@ -821,12 +860,42 @@ function onKey(e: KeyboardEvent): void {
   else if (mod && key === 'y') redo();
   else if (mod && key === 'c' && phase === 'edit') void done();
   else if (mod && key === 's' && phase === 'edit') void saveShot();
+  else if (!mod && !e.altKey && key === 'f') toggleFullScreen();
   else if (!mod && !e.altKey && phase === 'edit' && TOOL_KEYS[key]) setTool(TOOL_KEYS[key]!);
   else return;
   e.preventDefault();
 }
 
+/** The toolbar moves by its grip or any part of it that is not a button. */
+function wireBarDrag(): void {
+  const bar = $('bar');
+  const onButton = (e: Event): boolean => (e.target as Element).closest('button') !== null;
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || onButton(e)) return;
+    const r = bar.getBoundingClientRect();
+    barGrab = { x: e.clientX - r.left, y: e.clientY - r.top };
+    bar.setPointerCapture(e.pointerId);
+    bar.classList.add('moving');
+  });
+  bar.addEventListener('pointermove', (e) => {
+    if (!barGrab) return;
+    barAt = clampBar({ x: e.clientX - barGrab.x, y: e.clientY - barGrab.y }, ...barSpace());
+    placeToolbar();
+  });
+  // Also fires after pointerup and pointercancel, so a drag can never stay stuck to the pointer.
+  bar.addEventListener('lostpointercapture', () => {
+    barGrab = null;
+    bar.classList.remove('moving');
+  });
+  bar.addEventListener('dblclick', (e) => {
+    if (onButton(e)) return;
+    barAt = null;
+    placeToolbar();
+  });
+}
+
 function wire(): void {
+  wireBarDrag();
   ui.addEventListener('pointerdown', onDown);
   ui.addEventListener('pointermove', onMove);
   ui.addEventListener('pointerup', onUp);
@@ -874,6 +943,7 @@ function wire(): void {
       syncButtons();
     };
   });
+  $('fullB').onclick = toggleFullScreen;
   $('undo').onclick = undo;
   $('redo').onclick = redo;
   $('doneB').onclick = () => void done();

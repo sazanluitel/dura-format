@@ -44,6 +44,8 @@ shortcut are kept either way.
 
 1. Open Dura Format > **Settings** > **Screenshot** and tick **Take screenshots with a shortcut**.
 2. Press **Alt+A** in any app. The screen freezes: click a window, or drag over any part.
+   Press **F** (or the full screen button) for the whole screen. If the toolbar covers something, drag it
+   away by the dots at its left end.
 3. Draw on it if you like (box, circle, arrow, pen, highlighter, text, mosaic to hide private parts),
    then press **Enter** to copy it. Paste it anywhere with Ctrl+V; it is also in Windows' Win+V history.
    Use the toolbar to save it as a PNG or open it in Dura Format instead. **Esc** cancels.
